@@ -8,6 +8,7 @@ use Drupal\Core\Entity\Display\EntityDisplayInterface;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Hook\Attribute\Hook;
+use Drupal\Core\Hook\Order\OrderAfter;
 
 /**
  * Entity hooks for the Field Group integration.
@@ -21,7 +22,7 @@ final class BundleHooks {
   /**
    * Implements hook_entity_view_alter().
    */
-  #[Hook('entity_view_alter')]
+  #[Hook('entity_view_alter', order: new OrderAfter(['field_group']))]
   public function entityViewAlter(array &$build, EntityInterface $entity, EntityDisplayInterface $display): void {
     $entity_type = $entity->getEntityType();
     if (!$entity_type->get('civicrm_entity') || !$entity_type->hasKey('bundle')) {

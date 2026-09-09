@@ -58,35 +58,19 @@ final class RouteSubscriber extends RouteSubscriberBase {
         continue;
       }
 
-      $field_ui_routes = [
-        "entity.{$entity_type_id}.field_ui_fields" => [
-          'bundle' => $entity_type_id,
-        ],
-        "entity.field_config.{$entity_type_id}_field_edit_form" => [
-          'bundle' => $entity_type_id,
-        ],
+      // Discover Field UI routes by their marker so newly added core routes,
+      // including the display overview, also receive the default bundle.
+      // These entities have a bundle key but no bundle config entity type for
+      // Field UI's access checks to resolve when the default is empty.
+      $field_ui_routes = [];
+      foreach ($collection as $route_name => $route) {
+        if ($route->getOption('_field_ui') && $route->getDefault('entity_type_id') === $entity_type_id) {
+          $field_ui_routes[$route_name] = ['bundle' => $entity_type_id];
+        }
+      }
+
+      $field_ui_routes += [
         "entity.field_config.{$entity_type_id}_storage_edit_form" => [
-          'bundle' => $entity_type_id,
-        ],
-        "entity.field_config.{$entity_type_id}_field_delete_form" => [
-          'bundle' => $entity_type_id,
-        ],
-        "field_ui.field_storage_config_add_$entity_type_id" => [
-          'bundle' => $entity_type_id,
-        ],
-        "field_ui.field_storage_config_reuse_{$entity_type_id}" => [
-          'bundle' => $entity_type_id,
-        ],
-        "entity.entity_form_display.{$entity_type_id}.default" => [
-          'bundle' => $entity_type_id,
-        ],
-        "entity.entity_form_display.{$entity_type_id}.form_mode" => [
-          'bundle' => $entity_type_id,
-        ],
-        "entity.entity_view_display.{$entity_type_id}.default" => [
-          'bundle' => $entity_type_id,
-        ],
-        "entity.entity_view_display.{$entity_type_id}.view_mode" => [
           'bundle' => $entity_type_id,
         ],
       ];
