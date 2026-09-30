@@ -1,0 +1,18 @@
+uuid: 0923edd5-860b-49e9-a890-ef574ae15060
+langcode: en
+status: true
+dependencies:
+  module:
+    - civicrm_entity
+id: civicrm_contribution.civicrm_contribution.source
+field_name: source
+entity_type: civicrm_contribution
+bundle: civicrm_contribution
+label: 'Source (overridden)'
+description: 'Origin of this Contribution.'
+required: false
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: string

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Drupal\Tests\civicrm_entity\FunctionalJavascript\Views;
 
 use Drupal\Tests\civicrm_entity\FunctionalJavascript\CivicrmEntityViewsTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests for CiviCRM Address Views.
- *
- * @group civicrm_entity
  */
+#[Group('civicrm_entity')]
+#[RunTestsInSeparateProcesses]
 final class CivicrmAddressViewsTest extends CivicrmEntityViewsTestBase {
 
   /**

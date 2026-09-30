@@ -2,19 +2,31 @@
 
 namespace Drupal\Tests\civicrm_entity\Kernel;
 
+use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
 use Drupal\civicrm_entity\CiviCrmApiInterface;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\DependencyInjection\ServiceModifierInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\civicrm_entity\Traits\CivicrmEntityTrait;
 use Prophecy\Argument;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Test base to aid in mocking the CiviCRM API.
  */
+#[RunTestsInSeparateProcesses]
 abstract class CivicrmEntityTestBase extends KernelTestBase implements ServiceModifierInterface {
 
   use CivicrmEntityTrait;
+
+  /**
+   * Whether to replace civicrm_entity.api with a test double.
+   *
+   * The harness installs a real CiviCRM, so the double is a convenience, not a
+   * necessity. Tests that need to exercise the actual gateway, API3/API4
+   * clients, capability registry and validator set this to FALSE.
+   */
+  protected bool $mockCivicrmApi = TRUE;
 
   /**
    * {@inheritdoc}
@@ -37,7 +49,21 @@ abstract class CivicrmEntityTestBase extends KernelTestBase implements ServiceMo
    * {@inheritdoc}
    */
   public function alter(ContainerBuilder $container) {
-    $this->mockCiviCrmApi($container);
+    if ($this->mockCivicrmApi) {
+      $this->mockCiviCrmApi($container);
+    }
+    // Core's test-only guard refuses to create a field storage definition
+    // unless the target entity type's base table exists. CiviCRM Entity types
+    // deliberately have no Drupal-managed base table -- their records live in
+    // CiviCRM, and the schema handler creates nothing -- and CiviCRM's tables
+    // are unprefixed while this check looks them up through the prefixed test
+    // connection. The guard can therefore never be satisfied here, so it is
+    // removed rather than worked around.
+    // @see \Drupal\Core\Test\EventSubscriber\FieldStorageCreateCheckSubscriber
+    // @see \Drupal\civicrm_entity\Entity\Sql\CivicrmEntityStorageSchema
+    if ($container->hasDefinition('testing.field_storage_create_check')) {
+      $container->removeDefinition('testing.field_storage_create_check');
+    }
   }
 
   /**
@@ -46,6 +72,28 @@ abstract class CivicrmEntityTestBase extends KernelTestBase implements ServiceMo
   protected function setUp() : void {
     parent::setUp();
     $this->setUpCivicrm();
+
+    // Pin the backend rather than let one be inherited.
+    //
+    // A kernel test never installs a module's config/install -- nothing in
+    // this suite calls installConfig() -- so `civicrm_entity.settings` holds
+    // only what setUpCivicrm() saved, `api_backend` is absent, and the
+    // registry resolves MODE_FALLBACK. That is `api3`, so this line changes
+    // no behaviour today. It is here because config/install now ships
+    // `api4_native`, which means "the default" names one mode to a fresh site
+    // and a different one to an object with no key, and a test that inherits
+    // either is asserting against a mode it never chose.
+    //
+    // Every assertion in this suite that does not name a mode is an `api3`
+    // assertion. This is what makes that literally true, and what keeps it
+    // true if the fallback is revisited or installConfig() is ever added
+    // here. Subclasses set their own mode after parent::setUp() returns and
+    // take precedence.
+    //
+    // @see \Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface::MODE_FALLBACK
+    $this->config('civicrm_entity.settings')
+      ->set('api_backend', CiviEntityCapabilityRegistryInterface::MODE_API3)
+      ->save();
   }
 
   /**
@@ -62,6 +110,77 @@ abstract class CivicrmEntityTestBase extends KernelTestBase implements ServiceMo
   protected function tearDown() : void {
     $this->tearDownCivicrm();
     parent::tearDown();
+  }
+
+  /**
+   * Enables CiviCase, failing loudly rather than quietly carrying on.
+   *
+   * Shared by the tests that need the Case entity: Api4NativeCaseFieldsTest
+   * and CaseClientTest.
+   */
+  protected function enableCiviCase(): void {
+    $this->enableComponent('CiviCase', 'case', 'Case');
+  }
+
+  /**
+   * Enables a CiviCRM component, failing loudly rather than carrying on.
+   *
+   * A fresh kernel install enables only the default components, and since
+   * F23 the gateway refuses record operations on an entity whose component is
+   * off in every mode, so a test that writes such an entity has to enable the
+   * component first. CRM_Core_BAO_ConfigSetting::enableComponent() installs
+   * the component's extension and flushes CiviCRM's caches through the
+   * setting's post_change callback.
+   *
+   * @param string $component
+   *   The component name, such as 'CiviCampaign'.
+   * @param string $entity
+   *   A CiviCRM Entity API3 name the component provides, such as 'campaign',
+   *   used to assert the registry sees the component.
+   * @param string $api4Entity
+   *   The matching API4 entity name, such as 'Campaign', used to assert API4
+   *   discovery sees it too.
+   *
+   * @see \CRM_Core_Component::postToggleComponents()
+   */
+  protected function enableComponent(string $component, string $entity, string $api4Entity): void {
+    $this->container->get('civicrm')->initialize();
+
+    $enabled = \CRM_Core_BAO_ConfigSetting::enableComponent($component);
+    $this->assertTrue($enabled, "$component could not be enabled; the component is not installable here.");
+
+    // Enabling the component installs its extension, but the API4 entity
+    // list that decides whether the entity exists is cached separately and
+    // does not follow. Entity::get() reads api4.entities.info out of
+    // Civi::cache('metadata'), built from ClassScanner, which keeps its own
+    // 'index' cache and an in-process array on top of it. `ext` refreshes the
+    // class loader so the extension's classes are findable at all, `system`
+    // flushes both of those caches, and `entities` reconciles the managed
+    // entities the component brings with it.
+    \Civi::rebuild([
+      'ext' => TRUE,
+      'system' => TRUE,
+      'metadata' => TRUE,
+      'entities' => TRUE,
+    ])->execute();
+
+    // CiviCRM Entity memoises discovery for the request, so it has to be told
+    // as well -- after CiviCRM's own caches, or it would re-memoise the stale
+    // answer it just forgot.
+    $registry = $this->container->get('civicrm_entity.capability_registry');
+    $registry->resetDiscovery();
+
+    // Asserted here rather than left to fail inside a test, so the two ways
+    // this can go wrong are told apart: the component not enabling, and the
+    // component enabling without API4 noticing.
+    $this->assertTrue(
+      $registry->isProviderAvailable($entity),
+      "$component reported as enabled but is not in enable_components.",
+    );
+    $this->assertTrue(
+      $registry->isApi4EntityAvailable($api4Entity),
+      "$component is enabled but API4 entity discovery still does not report $api4Entity.",
+    );
   }
 
   /**
@@ -104,6 +223,22 @@ abstract class CivicrmEntityTestBase extends KernelTestBase implements ServiceMo
     // @phpstan-ignore-next-line
     $civicrm_api_mock->getFields('address', 'create')->willReturn($this->sampleAddressGetFields());
 
+    // doLoadMultiple() calls getFields() with only the entity name, so the
+    // catch-all below must cover the single-argument signature too. Without
+    // it any entity that is not explicitly stubbed returns NULL and the
+    // storage handler fails with a TypeError as soon as CiviCRM fires a hook
+    // for it during installation.
+    // @phpstan-ignore-next-line
+    $civicrm_api_mock->getFields(Argument::type('string'))->willReturn([
+      'id' => [
+        'name' => 'id',
+        'type' => 1,
+        'title' => 'Fake ID',
+        'description' => 'Unique Contact ID',
+        'required' => TRUE,
+      ],
+    ]);
+
     // @phpstan-ignore-next-line
     $civicrm_api_mock->getFields(Argument::type('string'), 'create')->willReturn([
       'id' => [
@@ -140,8 +275,32 @@ abstract class CivicrmEntityTestBase extends KernelTestBase implements ServiceMo
       'Address',
     ]);
 
+    // Installing CiviCRM fires post hooks for whatever entities it creates
+    // along the way, and civicrm_entity.module loads a Drupal entity for each
+    // one. Anything not stubbed above must degrade to an empty result rather
+    // than an unexpected-call failure, or the kernel suite cannot boot.
+    // @phpstan-ignore-next-line
+    $civicrm_api_mock->get(Argument::type('string'), Argument::any())->willReturn([]);
+    // @phpstan-ignore-next-line
+    $civicrm_api_mock->getSingle(Argument::type('string'), Argument::any())->willReturn([]);
+    // @phpstan-ignore-next-line
+    $civicrm_api_mock->getCount(Argument::type('string'), Argument::any())->willReturn(0);
+    // @phpstan-ignore-next-line
+    $civicrm_api_mock->getOptions(Argument::type('string'), Argument::any())->willReturn([]);
+    // @phpstan-ignore-next-line
+    $civicrm_api_mock->getValue(Argument::type('string'), Argument::any())->willReturn(NULL);
+
+    $this->configureCiviCrmApiMock($civicrm_api_mock);
     $container->set('civicrm_entity.api', $civicrm_api_mock->reveal());
   }
+
+  /**
+   * Configures the shared CiviCRM API mock for a test.
+   *
+   * @param \Prophecy\Prophecy\ObjectProphecy $civicrm_api_mock
+   *   The CiviCRM API mock.
+   */
+  protected function configureCiviCrmApiMock($civicrm_api_mock): void {}
 
   /**
    * Json returned from sample Event getfields.

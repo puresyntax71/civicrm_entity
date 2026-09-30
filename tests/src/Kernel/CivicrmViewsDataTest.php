@@ -2,11 +2,13 @@
 
 namespace Drupal\Tests\civicrm_entity\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
+
 /**
  * Tests for CiviCRM Views data.
- *
- * @group civicrim_entity
  */
+#[Group('civicrm_entity')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 class CivicrmViewsDataTest extends CivicrmEntityTestBase {
 
   /**

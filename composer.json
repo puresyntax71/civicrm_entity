@@ -5,8 +5,17 @@
     "homepage": "http://drupal.org/project/civicrm_entity",
     "license": "GPL-2.0-or-later",
     "require": {
-        "drupal/core": "^11.3 || ^12",
+        "drupal/core": "^11.4 || ^12",
         "civicrm/civicrm-drupal-8": "*"
+    },
+    "require-dev": {
+        "drupal/ds": "^3.37",
+        "drupal/field_group": "^4.0",
+        "drupal/fullcalendar_view": "^5.2",
+        "drupal/rules": "^4.0",
+        "drupal/search_api": "^1.41",
+        "drupal/typed_data": "^2.1",
+        "drupal/views_bulk_operations": "^4.4"
     },
     "suggest": {
         "drupal/ds": "Required by the optional CiviCRM Entity Display Suite integration.",
@@ -17,5 +26,6 @@
         "drupal/typed_data": "Required by the optional CiviCRM Entity Rules integration.",
         "drupal/views_bulk_operations": "Required by the optional CiviCRM Entity VBO integration."
     },
-    "minimum-stability": "dev"
+    "minimum-stability": "dev",
+    "prefer-stable": true
 }

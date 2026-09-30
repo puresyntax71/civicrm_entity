@@ -1,10 +1,21 @@
 civicrm_entity.settings:
-  type: config_entity
+  type: config_object
   label: 'CiviCRM settings'
   mapping:
     filter_format:
       type: string
       label: 'Filter format'
+    api_backend:
+      type: string
+      label: 'CiviCRM API backend mode'
+      constraints:
+        Choice:
+          - auto
+          - api3
+          - api4_native
+    check_permissions:
+      type: boolean
+      label: 'Enforce CiviCRM permissions on API operations'
     enabled_entity_types:
       type: sequence
       label: 'Enabled entity types'

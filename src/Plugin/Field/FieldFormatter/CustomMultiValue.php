@@ -29,14 +29,14 @@ class CustomMultiValue extends OptionsDefaultFormatter {
   /**
    * {@inheritdoc}
    */
-  public static function defaultSettings() {
+  public static function defaultSettings(): array {
     return ['separator' => ', '] + parent::defaultSettings();
   }
 
   /**
    * {@inheritdoc}
    */
-  public function settingsForm(array $form, FormStateInterface $form_state) {
+  public function settingsForm(array $form, FormStateInterface $form_state): array {
     $element['separator'] = [
       '#title' => $this->t('Separator'),
       '#type' => 'textfield',
@@ -64,7 +64,7 @@ class CustomMultiValue extends OptionsDefaultFormatter {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     return new static(
       $plugin_id,
       $plugin_definition,
@@ -80,7 +80,7 @@ class CustomMultiValue extends OptionsDefaultFormatter {
   /**
    * {@inheritdoc}
    */
-  public static function isApplicable(FieldDefinitionInterface $field_definition) {
+  public static function isApplicable(FieldDefinitionInterface $field_definition): bool {
     if (($field_metadata = $field_definition->getSetting('civicrm_entity_field_metadata')) && $field_metadata['option_group_id']) {
       return TRUE;
     }
@@ -91,7 +91,7 @@ class CustomMultiValue extends OptionsDefaultFormatter {
   /**
    * {@inheritdoc}
    */
-  public function viewElements(FieldItemListInterface $items, $langcode) {
+  public function viewElements(FieldItemListInterface $items, $langcode): array {
     $elements = [];
 
     try {
@@ -127,7 +127,7 @@ class CustomMultiValue extends OptionsDefaultFormatter {
         }
       }
     }
-    catch (\CiviCRM_API3_Exception $e) {
+    catch (\Exception $e) {
       // Don't do anything.
     }
 

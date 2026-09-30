@@ -7,13 +7,17 @@ namespace Drupal\Tests\civicrm_entity\FunctionalJavascript\Views;
 use Drupal\Core\Datetime\DrupalDateTime;
 use Drupal\FunctionalJavascriptTests\DrupalSelenium2Driver;
 use Drupal\Tests\civicrm_entity\FunctionalJavascript\CivicrmEntityTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Test of Full Calendar Activity Views.
  *
- * @requires module fullcalendar_view
- * @group civicrm_entity
+ * fullcalendar_view is an optional test-only dependency. PHPUnit 12 no longer
+ * reads `@requires module`, so availability is checked in setUp() instead.
  */
+#[Group('civicrm_entity')]
+#[RunTestsInSeparateProcesses]
 final class ActivityFullcalendarViewTest extends CivicrmEntityTestBase {
 
   /**
@@ -42,6 +46,9 @@ final class ActivityFullcalendarViewTest extends CivicrmEntityTestBase {
    */
   public function setUp(): void {
     parent::setUp();
+    if (!$this->container->get('extension.list.module')->exists('fullcalendar_view')) {
+      $this->markTestSkipped('The fullcalendar_view module is not available.');
+    }
     $this->container->get('module_installer')->install(['node']);
     $this->container->get('module_installer')->install(['civicrm_entity_fullcalendar_test']);
 

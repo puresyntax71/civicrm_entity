@@ -4,6 +4,7 @@ namespace Drupal\civicrm_entity\Routing;
 
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\Routing\AdminHtmlRouteProvider;
+use Symfony\Component\Routing\Route;
 use Symfony\Component\Routing\RouteCollection;
 
 /**
@@ -14,7 +15,7 @@ class CiviCrmEntityRouteProvider extends AdminHtmlRouteProvider {
   /**
    * {@inheritdoc}
    */
-  public function getRoutes(EntityTypeInterface $entity_type) {
+  public function getRoutes(EntityTypeInterface $entity_type): RouteCollection|array {
     if ($entity_type->get('civicrm_entity_ui_exposed')) {
       return parent::getRoutes($entity_type);
     }
@@ -25,7 +26,7 @@ class CiviCrmEntityRouteProvider extends AdminHtmlRouteProvider {
   /**
    * {@inheritdoc}
    */
-  protected function getAddFormRoute(EntityTypeInterface $entity_type) {
+  protected function getAddFormRoute(EntityTypeInterface $entity_type): ?Route {
     $has_bundles = $entity_type->hasKey('bundle');
     $entity_add_form_route = parent::getAddFormRoute($entity_type);
     if ($has_bundles && $entity_add_form_route) {

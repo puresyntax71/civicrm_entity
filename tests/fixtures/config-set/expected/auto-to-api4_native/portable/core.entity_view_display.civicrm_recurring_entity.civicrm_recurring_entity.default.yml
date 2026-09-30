@@ -1,0 +1,59 @@
+uuid: 72aaf00d-fc2d-4278-93b7-66415ac6f7e6
+langcode: en
+status: true
+dependencies:
+  module:
+    - civicrm_entity
+id: civicrm_recurring_entity.civicrm_recurring_entity.default
+targetEntityType: civicrm_recurring_entity
+bundle: civicrm_recurring_entity
+mode: default
+content:
+  entity_id:
+    type: number_integer
+    label: above
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 2
+    region: content
+  entity_table:
+    type: string
+    label: above
+    settings:
+      link_to_entity: false
+      link_rel: canonical
+    third_party_settings: {  }
+    weight: 3
+    region: content
+  id:
+    type: number_integer
+    label: above
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 0
+    region: content
+  mode:
+    type: boolean
+    label: above
+    settings:
+      format: default
+      format_custom_false: ''
+      format_custom_true: ''
+    third_party_settings: {  }
+    weight: 4
+    region: content
+  parent_id:
+    type: number_integer
+    label: above
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 1
+    region: content
+hidden:
+  search_api_excerpt: true

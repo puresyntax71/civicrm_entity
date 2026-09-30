@@ -1,154 +1,280 @@
+# Drupal.org maintained GitLab CI templates.
+#
+# The Composer jobs build Drupal + CiviCRM + this project once. PHPUnit jobs
+# consume those build artifacts instead of rebuilding the full stack inside the
+# test job.
+include:
+  - project: $_GITLAB_TEMPLATES_REPO
+    ref: $_GITLAB_TEMPLATES_REF
+    file:
+      - '/includes/include.drupalci.main.yml'
+      - '/includes/include.drupalci.variables.yml'
+      - '/includes/include.drupalci.workflows.yml'
 
-stages:
-  - lint
-  - test
+variables:
+  # Stable CiviCRM target for the normal/current Drupal job. The next-major
+  # Composer job overrides this with dev-master below.
+  CIVICRM_VERSION: "^6.16.5"
 
-# =============================================================================
-# Drupal Coding Standards (PHPCS)
-# Equivalent to .github/workflows/phpcs.yml
-# =============================================================================
-phpcs:
-  stage: lint
-  image: php:8.5-cli
-  allow_failure: true
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  cache:
-    key: "phpcs-$CI_COMMIT_REF_SLUG"
-    paths:
-      - .composer-cache/
+  # CiviCRM requires a separate database schema.
+  CIVICRM_DB_NAME: "db_civicrm"
+
+  SYMFONY_DEPRECATIONS_HELPER: "disabled"
+
+  # Split the suite across isolated GitLab jobs. Keep each shard single-threaded
+  # because CiviCRM tests share and rebuild one unprefixed CiviCRM database
+  # inside a job.
+  _PHPUNIT_CONCURRENT: "1"
+  _CONCURRENCY_THREADS: "1"
+  _RUNTESTS_EXTRA: >-
+    --ci-parallel-node-index $CI_NODE_INDEX
+    --ci-parallel-node-total $CI_NODE_TOTAL
+
+  # Run the current stable Drupal target and the Drupal 12 next-major target.
+  OPT_IN_TEST_CURRENT: "1"
+  OPT_IN_TEST_NEXT_MAJOR: "1"
+  _AUTORUN_NEXT_MAJOR: "push-and-mr"
+  OPT_IN_TEST_PREVIOUS_MINOR: "0"
+  OPT_IN_TEST_PREVIOUS_MAJOR: "0"
+  OPT_IN_TEST_NEXT_MINOR: "0"
+  OPT_IN_TEST_MAX_PHP: "0"
+
+  # Preserve the scope of the previous pipeline.
+  SKIP_CSPELL: "1"
+  SKIP_ESLINT: "1"
+  SKIP_STYLELINT: "1"
+  SKIP_TWIG_CS_FIXER: "1"
+  SKIP_PHPSTAN: "1"
+  SKIP_NIGHTWATCH: "1"
+  SKIP_TEST_ONLY_CHANGES: "1"
+  SKIP_PAGES: "1"
+
+# Add CiviCRM to every Composer build before the Drupal template performs its
+# dependency resolution. Everything is resolved/installed by the template's
+# Composer job and then passed to PHPUnit as an artifact.
+.composer-base:
   before_script:
-    - apt-get update -qq && apt-get install -y -qq git unzip
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    - composer config --global cache-files-dir "$CI_PROJECT_DIR/.composer-cache"
-    - composer global config allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
-    - composer global require dealerdirect/phpcodesniffer-composer-installer drupal/coder
-    - export PATH="$PATH:$(composer global config bin-dir --absolute)"
-  script:
-    # GitLab uses job exit code for pass/fail; phpcs exits non-zero on violations.
-    - phpcs -q --report=full
+    - composer config extra.enable-patching true
+    - composer config extra.compile-mode all
+    - composer config allow-plugins.civicrm/composer-compile-plugin true
+    - composer config allow-plugins.civicrm/composer-downloads-plugin true
+    - composer config allow-plugins.civicrm/civicrm-asset-plugin true
+    - composer config allow-plugins.cweagans/composer-patches true
+    - composer config allow-plugins.tbachert/spi true
+    - >-
+      composer require --no-update
+      "civicrm/civicrm-asset-plugin:~1.1"
+      "civicrm/civicrm-core:${CIVICRM_VERSION}"
+      "civicrm/civicrm-packages:${CIVICRM_VERSION}"
+      "civicrm/civicrm-drupal-8:${CIVICRM_VERSION}"
 
-# =============================================================================
-# Integration Tests (PHPUnit)
-# Equivalent to .github/workflows/main.yml
-# =============================================================================
-phpunit:
-  stage: test
-  image: php:${PHP}-cli
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "4.0.x" && $CI_PIPELINE_SOURCE == "push"'
-    - if: '$CI_COMMIT_BRANCH == "5.0.x" && $CI_PIPELINE_SOURCE == "push"'
-    - if: '$CI_PIPELINE_SOURCE == "web"'
-    - if: '$CI_PIPELINE_SOURCE == "trigger"'
-  parallel:
-    matrix:
-      - PHP: "8.4"
-        DRUPAL: "^11.3"
-        CIVICRM: "^6.0"
-        INTEGRATIONS: "1"
-      - PHP: "8.5"
-        DRUPAL: "12.x-dev"
-        CIVICRM: "dev-master"
-        INTEGRATIONS: "0"
-  services:
-    - name: mysql:8.4
-      alias: mysql
-    - name: drupalci/webdriver-chromedriver:production
-      alias: chrome
-      entrypoint:
-        - chromedriver
-        - '--no-sandbox'
-        - '--log-path=/tmp/chromedriver.log'
-        - '--verbose'
-        - '--allowed-ips='
+# -----------------------------------------------------------------------------
+# Current/stable target: Drupal 11.4 + PHP 8.4 + CiviCRM 6.16.x.
+# -----------------------------------------------------------------------------
+composer:
   variables:
-    MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
-    MYSQL_DATABASE: "db"
-    COMPOSER_MEMORY_LIMIT: "-1"
-    SIMPLETEST_BASE_URL: "http://127.0.0.1:8080"
-    SIMPLETEST_DB: "mysql://root:@mysql/db"
-    SIMPLETEST_CIVICRM_DB: "mysql://root:@mysql/db_civicrm"
-    SYMFONY_DEPRECATIONS_HELPER: "disabled"
-    MINK_DRIVER_ARGS_WEBDRIVER: '["chrome", {"browserName":"chrome","goog:chromeOptions":{"args":["--disable-dev-shm-usage","--disable-gpu","--headless","--dns-prefetch-disable"]}}, "http://localhost:9515"]'
-    BROWSERTEST_OUTPUT_DIRECTORY: "$CI_PROJECT_DIR/browser-output"
-    FF_NETWORK_PER_BUILD: 1
-  cache:
-    key: "phpunit-${PHP}-${DRUPAL}-composer"
-    paths:
-      - .composer-cache/
+    DRUPAL_CORE: "^11.4"
+    PHP_VERSION: "8.4"
+    CIVICRM_VERSION: "^6.16.5"
+
+# -----------------------------------------------------------------------------
+# Next-major target: Drupal 12 development + PHP 8.5 + CiviCRM dev-master.
+#
+# The old matrix intentionally did not install the optional integration modules
+# on this target (INTEGRATIONS=0). They live in this module's require-dev for the
+# normal CI/development build, so remove those direct requirements only inside
+# this disposable next-major Composer workspace before Drupal builds it.
+# -----------------------------------------------------------------------------
+composer (next major):
+  variables:
+    PHP_VERSION: "8.5"
+    CIVICRM_VERSION: "dev-master"
+  before_script:
+    # Drupal 12's dist archive currently omits core/tests, but the concurrent
+    # runner loads Drupal\TestTools from that directory. Install only core from
+    # its official source repository so run-tests.sh has its required classes.
+    - composer config preferred-install.drupal/core source
+    - >-
+      composer remove --dev --no-update
+      drupal/ds
+      drupal/field_group
+      drupal/fullcalendar_view
+      drupal/rules
+      drupal/search_api
+      drupal/typed_data
+      drupal/views_bulk_operations
+    # CiviCRM PR #36580 adds runtime support for Guzzle 8 and PSR-7 3. Composer
+    # applies package patches after dependency resolution, so aliases are also
+    # needed to let the solver select Drupal 12's versions before applying it.
+    - >-
+      composer require --no-update
+      "guzzlehttp/guzzle:8.2.0 as 7.15.0"
+      "guzzlehttp/psr7:3.1.0 as 2.13.1"
+    - composer config extra.enable-patching true
+    - >-
+      composer config --json extra.patches.civicrm/civicrm-core
+      '{"Drupal 12 Guzzle 8 compatibility (CiviCRM PR #36580)":"https://github.com/civicrm/civicrm-core/pull/36580.diff"}'
+    - composer config extra.compile-mode all
+    - composer config allow-plugins.civicrm/composer-compile-plugin true
+    - composer config allow-plugins.civicrm/composer-downloads-plugin true
+    - composer config allow-plugins.civicrm/civicrm-asset-plugin true
+    - composer config allow-plugins.cweagans/composer-patches true
+    - composer config allow-plugins.tbachert/spi true
+    - >-
+      composer require --no-update
+      "civicrm/civicrm-asset-plugin:~1.1"
+      "civicrm/civicrm-core:${CIVICRM_VERSION}"
+      "civicrm/civicrm-packages:${CIVICRM_VERSION}"
+      "civicrm/civicrm-drupal-8:${CIVICRM_VERSION}"
+
+# Match the old pipeline behavior: report PHPCS failures without blocking the
+# development branch.
+phpcs:
+  allow_failure: true
+
+# -----------------------------------------------------------------------------
+# PHPUnit database setup.
+#
+# Force the supported MySQL 8 image, guaranteeing that the template starts a
+# network database service named "database" rather than relying on a
+# different/default database target. Do not use the MySQL 8.4 image: it lacks
+# the mysql.db grant table required by CiviCRM's function installation.
+#
+# Drupal's test DB uses MYSQL_USER/MYSQL_PASSWORD. CiviCRM gets a second schema
+# on the same MySQL service. We first try creating both as the normal test user;
+# if that account cannot CREATE DATABASE, we fall back to the template's MySQL
+# root credentials and grant the normal test user access to both schemas.
+# -----------------------------------------------------------------------------
+phpunit:
+  # Each shard gets its own database and browser service containers.
+  parallel: 3
+
+  variables:
+    _TARGET_DB_TYPE: "mysql"
+    _TARGET_DB_VERSION: "8"
+    # ActivityFullcalendarViewTest uses the legacy JSON Wire Protocol drag
+    # commands, which the W3C-only Chrome service rejects.
+    MINK_DRIVER_ARGS_WEBDRIVER: $MINK_DRIVER_ARGS_WEBDRIVER_LEGACY
+    # The Drupal template defaults this to MySQL's system schema. CiviCRM test
+    # cleanup drops every table in its test connection, so use a dedicated
+    # application schema instead.
+    MYSQL_DATABASE: "drupal_database"
+
+  services:
+    - !reference [ .with-database ]
+    - !reference [ .with-chrome-legacy ]
+
   before_script:
     - |
-      apt-get update -qq
-      apt-get install -y -qq \
-        git \
-        unzip \
-        curl \
-        default-mysql-client \
-        libpng-dev \
-        libxml2-dev \
-        libzip-dev \
-        libicu-dev \
-        libjpeg-dev \
-        libwebp-dev \
-        libfreetype6-dev \
-        ca-certificates
-      rm -rf /var/lib/apt/lists/*
+      php <<'PHP'
+      <?php
+
+      mysqli_report(MYSQLI_REPORT_OFF);
+
+      $host = 'database';
+      $databases = array_values(array_unique([
+          getenv('MYSQL_DATABASE') ?: 'drupal_database',
+          getenv('CIVICRM_DB_NAME') ?: 'db_civicrm',
+      ]));
+      $user = getenv('MYSQL_USER') ?: '';
+      $password = getenv('MYSQL_PASSWORD') ?: '';
+      $rootPassword = getenv('MYSQL_ROOT_PASSWORD') ?: '';
+
+      if ($user === '') {
+          fwrite(STDERR, "MYSQL_USER is not set. Check the Drupal CI hidden-variables include.\n");
+          exit(1);
+      }
+
+      $quoteIdentifier = static function (string $value): string {
+          return '`' . str_replace('`', '``', $value) . '`';
+      };
+
+      $connect = static function (string $username, string $pass) use ($host): ?mysqli {
+          for ($attempt = 1; $attempt <= 30; $attempt++) {
+              $connection = @new mysqli($host, $username, $pass);
+              if (!$connection->connect_errno) {
+                  return $connection;
+              }
+
+              if ($attempt < 30) {
+                  sleep(2);
+              }
+          }
+
+          return null;
+      };
+
+      $createDatabases = static function (mysqli $connection) use ($databases, $quoteIdentifier): ?string {
+          foreach ($databases as $database) {
+              $db = $quoteIdentifier($database);
+              if (!$connection->query(
+                  "CREATE DATABASE IF NOT EXISTS {$db} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+              )) {
+                  return "{$database}: {$connection->error}";
+              }
+          }
+
+          return null;
+      };
+
+      // Prefer the same non-root account Drupal's tests use.
+      $connection = $connect($user, $password);
+      $normalUserError = $connection === null
+          ? 'unable to connect as MYSQL_USER'
+          : $createDatabases($connection);
+      if ($connection !== null && $normalUserError === null) {
+          echo "Drupal and CiviCRM test databases are ready using MYSQL_USER.\n";
+          $connection->close();
+          exit(0);
+      }
+
+      $connection?->close();
+
+      // If MYSQL_USER is restricted, create both schemas as root and grant
+      // that user access to them.
+      $root = $connect('root', $rootPassword);
+      if ($root === null) {
+          fwrite(
+              STDERR,
+              "Unable to prepare test databases. MYSQL_USER result: {$normalUserError}; " .
+              "root could not connect to '{$host}'.\n"
+          );
+          exit(1);
+      }
+
+      $rootError = $createDatabases($root);
+      if ($rootError !== null) {
+          fwrite(STDERR, "Unable to create test databases as root: {$rootError}\n");
+          exit(1);
+      }
+
+      $escapedUser = $root->real_escape_string($user);
+      foreach ($databases as $database) {
+          $db = $quoteIdentifier($database);
+          $grant = "GRANT ALL PRIVILEGES ON {$db}.* TO '{$escapedUser}'@'%'";
+          if (!$root->query($grant)) {
+              fwrite(STDERR, "Test databases were created, but GRANT failed: {$root->error}\n");
+              exit(1);
+          }
+      }
+
+      $root->close();
+      echo "Drupal and CiviCRM test databases are ready and granted to MYSQL_USER.\n";
+      PHP
     - |
-      docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype
-      docker-php-ext-install pdo pdo_mysql bcmath soap intl gd exif zip mysqli
-    - curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
-    - composer config --global cache-files-dir "$CI_PROJECT_DIR/.composer-cache"
-    - mysql --skip-ssl -uroot -hmysql -e 'CREATE DATABASE IF NOT EXISTS db_civicrm;'
-    - |
-      composer create-project drupal/recommended-project:"$DRUPAL" ~/drupal --no-interaction --no-install
-      cd ~/drupal
-      composer config extra.enable-patching true
-      composer config extra.compile-mode all
-      composer config minimum-stability dev
-      composer config prefer-stable true
-      composer config preferred-install dist
-      composer config allow-plugins.civicrm/composer-compile-plugin true
-      composer config allow-plugins.civicrm/composer-downloads-plugin true
-      composer config allow-plugins.civicrm/civicrm-asset-plugin true
-      composer config allow-plugins.cweagans/composer-patches true
-      composer config allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
-      composer config allow-plugins.tbachert/spi true
-      composer config audit.block-insecure false
-      composer config repositories.0 composer https://packages.drupal.org/8
-      composer config repositories.1 path "$CI_PROJECT_DIR"
-      composer install --no-interaction
-      COMPOSER_MEMORY_LIMIT=-1 composer require "drupal/core-dev:$DRUPAL" sebastian/diff
-    - |
-      cd ~/drupal
-      COMPOSER_MEMORY_LIMIT=-1 composer require \
-        composer/installers:'^1.0' \
-        civicrm/civicrm-asset-plugin:'~1.1' \
-        "civicrm/civicrm-core:$CIVICRM" \
-        "civicrm/civicrm-packages:$CIVICRM" \
-        "civicrm/civicrm-drupal-8:$CIVICRM" \
-        -W
-    - |
-      cd ~/drupal
-      COMPOSER_MEMORY_LIMIT=-1 composer require drupal/civicrm_entity "*@dev"
-      if [ "$INTEGRATIONS" = "1" ]; then
-        COMPOSER_MEMORY_LIMIT=-1 composer require \
-          drupal/ds:^3.37 \
-          drupal/field_group:^4.0 \
-          drupal/fullcalendar_view:^5.2 \
-          drupal/rules:^4.0 \
-          drupal/search_api:^1.41 \
-          drupal/typed_data:^2.1 \
-          drupal/views_bulk_operations:^4.4 \
-          -W
-      fi
-    - php -S 127.0.0.1:8080 -t ~/drupal/web 2> /dev/null &
-  script:
-    - mkdir -p "$BROWSERTEST_OUTPUT_DIRECTORY"
-    - cd ~/drupal/web
-    - ../vendor/bin/phpunit -c core modules/contrib/civicrm_entity
-  artifacts:
-    when: always
-    paths:
-      - browser-output/
-    expire_in: 1 week
+      export SIMPLETEST_CIVICRM_DB="mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@database/${CIVICRM_DB_NAME}"
+      echo "SIMPLETEST_CIVICRM_DB=mysql://${MYSQL_USER}:***@database/${CIVICRM_DB_NAME}"
+
+# Drupal 12 / PHP 8.5 uses the same dedicated MySQL test databases.
+phpunit (next major):
+  variables:
+    _TARGET_DB_TYPE: "mysql"
+    _TARGET_DB_VERSION: "8"
+    PHP_VERSION: "8.5"
+    # CiviCRM dev-master and its dependencies still emit PHP 8.5/Drupal 12
+    # deprecations outside this project's control. Keep exercising the tests
+    # without turning otherwise passing classes into exit code 1.
+    _RUNTESTS_EXTRA: >-
+      --ci-parallel-node-index $CI_NODE_INDEX
+      --ci-parallel-node-total $CI_NODE_TOTAL
+      --suppress-deprecations

@@ -19,7 +19,7 @@ class CivicrmEntityListBuilder extends EntityListBuilder {
   /**
    * {@inheritdoc}
    */
-  public function buildHeader() {
+  public function buildHeader(): array {
     if ($this->entityType->hasKey('bundle')) {
       return [
         'id' => $this->t('ID'),
@@ -36,7 +36,7 @@ class CivicrmEntityListBuilder extends EntityListBuilder {
   /**
    * {@inheritdoc}
    */
-  public function buildRow(EntityInterface $entity) {
+  public function buildRow(EntityInterface $entity): array {
     if ($this->entityType->hasKey('bundle')) {
       return [
         'id' => $entity->id(),
@@ -53,7 +53,7 @@ class CivicrmEntityListBuilder extends EntityListBuilder {
   /**
    * {@inheritdoc}
    */
-  protected function getDefaultOperations(EntityInterface $entity, ?CacheableMetadata $cacheability = NULL) {
+  protected function getDefaultOperations(EntityInterface $entity, ?CacheableMetadata $cacheability = NULL): array {
     $cacheability ??= new CacheableMetadata();
     $operations = parent::getDefaultOperations($entity, $cacheability);
 

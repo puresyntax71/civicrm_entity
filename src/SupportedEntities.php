@@ -3,7 +3,9 @@
 namespace Drupal\civicrm_entity;
 
 use Civi\Core\Container;
+use Drupal\civicrm_entity\Cache\CacheTags;
 use Drupal\Component\Transliteration\TransliterationInterface;
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Language\LanguageInterface;
 
 /**
@@ -24,12 +26,62 @@ use Drupal\Core\Language\LanguageInterface;
 final class SupportedEntities {
 
   /**
+   * The cache ID the built entity information is stored under.
+   */
+  private const CACHE_ID = 'civicrm_entity:entity_info';
+
+  /**
+   * The entity information, once it has been read during this request.
+   *
+   * @var array|null
+   */
+  private static ?array $info = NULL;
+
+  /**
    * Gets information about the supported CiviCRM entities.
    *
+   * Building this needs CiviCRM, so the result is cached. Without that every
+   * access check and every base field definition would bootstrap CiviCRM.
+   *
    * @return array
-   *   The entity information.
+   *   The entity information, keyed by Drupal entity type ID.
    */
   public static function getInfo() {
+    if (self::$info !== NULL) {
+      return self::$info;
+    }
+
+    $cache = self::cache();
+    $cached = $cache?->get(self::CACHE_ID);
+    if ($cached !== NULL && $cached !== FALSE) {
+      return self::$info = $cached->data;
+    }
+
+    $info = self::buildInfo();
+    $cache?->set(self::CACHE_ID, $info, CacheBackendInterface::CACHE_PERMANENT, [CacheTags::METADATA]);
+
+    return self::$info = $info;
+  }
+
+  /**
+   * Forgets the entity information so that the next read rebuilds it.
+   */
+  public static function reset(): void {
+    self::$info = NULL;
+    self::cache()?->delete(self::CACHE_ID);
+  }
+
+  /**
+   * Returns the metadata cache, or NULL when there is no container yet.
+   */
+  private static function cache(): ?CacheBackendInterface {
+    return \Drupal::hasContainer() ? \Drupal::service('cache.civicrm_entity_metadata') : NULL;
+  }
+
+  /**
+   * Builds the entity information, which requires CiviCRM to be available.
+   */
+  private static function buildInfo(): array {
     $civicrm_entity_info = [];
     $civicrm_entity_info['civicrm_action_schedule'] = [
       'civicrm entity label' => t('Action Schedule'),
@@ -727,18 +779,12 @@ final class SupportedEntities {
     ];
 
     static::alterEntityInfo($civicrm_entity_info);
-    // Check if API finds each entity type.
-    // Necessary for tests/civi upgrade after,
-    // CiviGrant moved to extension in 5.47.
-    $civicrm_api = \Drupal::service('civicrm_entity.api');
-    $api_entity_types = $civicrm_api->get('entity', ['sequential' => FALSE]);
-    array_walk($api_entity_types, function (&$value) {
-      $value = static::getEntityNameFromCamel($value);
-    });
+    // Keep entity type IDs stable across component and extension changes.
+    // Availability is reported by the API capability audit and enforced when
+    // an operation is selected, rather than silently removing Drupal entity
+    // types during discovery. In particular, this avoids stale definitions
+    // when CiviGrant or a CiviCRM component is enabled after module install.
     foreach ($civicrm_entity_info as $entity_type => $entity_info) {
-      if (!in_array($entity_info['civicrm entity name'], $api_entity_types)) {
-        unset($civicrm_entity_info[$entity_type]);
-      }
       // Insert dblocale table names.
       $multilingual = \CRM_Core_I18n::isMultilingual();
       if ($multilingual) {

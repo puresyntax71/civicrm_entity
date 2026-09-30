@@ -1,0 +1,22 @@
+uuid: 6e426e20-93ed-4fa6-bae7-fc2c5c7ada5d
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.civicrm_event.field_ce_host_contact
+  module:
+    - civicrm_entity
+id: civicrm_event.conference.field_ce_host_contact
+field_name: field_ce_host_contact
+entity_type: civicrm_event
+bundle: conference
+label: 'Host contact'
+description: ''
+required: false
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings:
+  handler: 'default:civicrm_contact'
+  handler_settings: {  }
+field_type: entity_reference

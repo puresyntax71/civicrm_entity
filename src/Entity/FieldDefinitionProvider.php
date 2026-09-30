@@ -2,6 +2,7 @@
 
 namespace Drupal\civicrm_entity\Entity;
 
+use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
 use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
@@ -12,16 +13,29 @@ use Drupal\datetime\Plugin\Field\FieldType\DateTimeItem;
  */
 class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
 
+  public function __construct(
+    protected CiviEntityCapabilityRegistryInterface $capabilityRegistry,
+  ) {
+  }
+
   /**
    * {@inheritdoc}
    */
-  public function getBaseFieldDefinition(array $civicrm_field) {
+  public function getBaseFieldDefinition(array $civicrm_field): BaseFieldDefinition {
     if (($civicrm_field['name'] === 'contact_id' && $civicrm_field['title'] === 'Case Client')) {
       $civicrm_field['FKClassName'] = 'CRM_Contact_DAO_Contact';
     }
 
+    $associativeSerializations = [
+      \CRM_Core_DAO::SERIALIZE_JSON,
+      \CRM_Core_DAO::SERIALIZE_PHP,
+      \CRM_Core_DAO::SERIALIZE_COMMA_KEY_VALUE,
+    ];
     if ($civicrm_field['name'] == 'id') {
       $field = $this->getIdentifierDefinition();
+    }
+    elseif (!empty($civicrm_field['serialize']) && in_array((int) $civicrm_field['serialize'], $associativeSerializations, TRUE)) {
+      $field = $this->getTextDefinition($civicrm_field);
     }
     elseif (empty($civicrm_field['type'])) {
       $field = $this->getDefaultDefinition();
@@ -41,6 +55,24 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
                 ->setSetting('handler', 'default');
               if (!empty($civicrm_field['pseudoconstant'])) {
                 $field->setSetting('allowed_values_function', 'civicrm_entity_pseudoconstant_options');
+              }
+              // Multi-value support used to live only in the ContactReference
+              // branch below, which was reachable because API3 never reported
+              // an FKClassName for a custom field. API4 does: CustomFieldSpec
+              // rewrites ContactReference to Integer and sets fk_entity, so a
+              // serialized contact reference satisfies this branch instead and
+              // silently lost its cardinality -- a Drupal save would then write
+              // back one of several referenced contacts.
+              //
+              // No field reaches here with `serialize` in the compatibility
+              // modes: neither a manifest entry nor an API3 spec carries it.
+              //
+              // @see \Civi\Api4\Service\Spec\CustomFieldSpec::setDataType()
+              // @see docs/api4-native-mode.md
+              if (!empty($civicrm_field['serialize'])) {
+                $field
+                  ->setCardinality(FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED)
+                  ->setCustomStorage(TRUE);
               }
             }
             else {
@@ -129,8 +161,54 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
     if ($field->getType() != 'boolean') {
       $field->setRequired(isset($civicrm_field['api.required']) && (bool) $civicrm_field['api.required']);
     }
-    if (isset($civicrm_field['api.default'])) {
-      $field->setDefaultValue($field['api.default']);
+    if (!empty($civicrm_field['serialize'])) {
+      $field->setSetting('civicrm_entity_serialize', (int) $civicrm_field['serialize']);
+    }
+    // This line read $field, not $civicrm_field, so no API default ever
+    // reached a base field. Correcting it everywhere would apply defaults to
+    // 52 fields that have never had them, and api.default differs between API3
+    // and API4 on 258 fields across 47 entities, so enabling them would change
+    // the historical API3-compatible field definitions.
+    //
+    // `api4_native` makes no compatibility promise and freezes nothing, so it
+    // is where the corrected behaviour lives. The two compatibility modes
+    // keep the historical result.
+    //
+    // @see \Drupal\civicrm_entity\Schema\CiviEntitySchemaManifest
+    // @see docs/api4-native-mode.md
+    if (isset($civicrm_field['api.default']) && $this->capabilityRegistry->isApi4Native()) {
+      $field->setDefaultValue($civicrm_field['api.default']);
+    }
+
+    // A serialized column holds a list, and API4 returns it as one. Until now
+    // only the two entity-reference branches above honoured that, so every
+    // serialized string field was single-cardinality while `api4_native`
+    // handed it an array -- a two-element tag.used_for became two deltas on a
+    // field whose storage cardinality was one.
+    //
+    // Scoped to `api4_native` for the same reason api.default is: the two
+    // compatibility modes present live API3 metadata, and
+    // CiviEntityFieldMapper converts API4's arrays back to
+    // API3's shape there, so their fields must stay single-cardinality to
+    // match what they are given.
+    //
+    // Only list-like serializations qualify. JSON, PHP and comma-key-value
+    // hold an associative structure rather than a list, and splitting one
+    // across deltas would lose its keys.
+    //
+    // @see \Drupal\civicrm_entity\Api\CiviEntityFieldMapper::recordFromApi4()
+    // @see docs/outstanding-punch-list.md B9
+    $listSerializations = [
+      \CRM_Core_DAO::SERIALIZE_SEPARATOR_BOOKEND,
+      \CRM_Core_DAO::SERIALIZE_SEPARATOR_TRIMMED,
+      \CRM_Core_DAO::SERIALIZE_COMMA,
+    ];
+    if ($this->capabilityRegistry->isApi4Native()
+      && !empty($civicrm_field['serialize'])
+      && in_array((int) $civicrm_field['serialize'], $listSerializations, TRUE)) {
+      $field
+        ->setCardinality(FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED)
+        ->setCustomStorage(TRUE);
     }
 
     return $field;
@@ -273,19 +351,25 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
    *   The base field definition.
    */
   protected function getTextDefinition(array $civicrm_field) {
-    if ((!empty($civicrm_field['html']['type']) && $civicrm_field['html']['type'] == 'RichTextEditor') ||
+    // Fallback metadata carries the manifest's rich-text decision when no
+    // live API can describe the entity. Live metadata uses the heuristics
+    // below when it does not supply an explicit format.
+    // @see \Drupal\civicrm_entity\Schema\CiviEntitySchemaManifest
+    if (isset($civicrm_field['civicrm_entity_text_format'])) {
+      $field_type = $civicrm_field['civicrm_entity_text_format'] === 'rich' ? 'text_long' : 'string_long';
+    }
+    elseif ((!empty($civicrm_field['html']['type']) && $civicrm_field['html']['type'] == 'RichTextEditor') ||
       (!empty($civicrm_field['html_type']) && $civicrm_field['html_type'] == 'RichTextEditor')) {
       $field_type = 'text_long';
     }
     elseif (!empty($civicrm_field['description']) && strpos($civicrm_field['description'], 'Text and html allowed.') !== FALSE) {
       $field_type = 'text_long';
     }
+    elseif ($civicrm_field['name'] === 'details' && ($civicrm_field['entity'] ?? '') === 'Case') {
+      $field_type = 'text_long';
+    }
     else {
       $field_type = 'string_long';
-    }
-
-    if ($civicrm_field['name'] === 'details' && $civicrm_field['entity'] === 'Case') {
-      $field_type = 'text_long';
     }
 
     $field = BaseFieldDefinition::create($field_type)

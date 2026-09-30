@@ -1,0 +1,55 @@
+uuid: 2c8efd4c-7f64-44b9-9c65-4c9f739024dc
+langcode: en
+status: true
+dependencies: {  }
+id: ce_contact_in_group_create_user
+label: 'CE: create a Drupal user for a new contact in a group'
+events:
+  -
+    event_name: 'rules_entity_insert:civicrm_contact'
+description: 'Reacts to a new CiviCRM contact, checks group membership, then creates the linked Drupal user.'
+tags:
+  - civicrm_entity_config_set
+config_version: '3'
+expression:
+  id: rules_rule
+  uuid: 02875ab2-79d8-4c70-b4e5-71a2adaf4c31
+  weight: 0
+  conditions:
+    id: rules_and
+    uuid: fd325e92-cfa8-4a21-a02a-d665b9c63e89
+    weight: 0
+    conditions:
+      -
+        id: rules_condition
+        uuid: fcfaef85-485c-41b1-9282-ff9e0d9aadc6
+        weight: 0
+        condition_id: civicrm_entity_contact_in_group
+        negate: false
+        context_values:
+          group: '1'
+        context_mapping:
+          civicrm_contact: civicrm_contact
+        context_processors: {  }
+        provides_mapping: {  }
+  actions:
+    id: rules_action_set
+    uuid: 798eced6-0e28-4ad1-87af-326574fc922f
+    weight: 0
+    actions:
+      -
+        id: rules_action
+        uuid: 11d2229f-6bc5-4edb-8026-4281bc08013a
+        weight: 0
+        action_id: civicrm_entity_user_create
+        context_values:
+          is_active: true
+          notify: false
+          signin: false
+          format: '{{ civicrm_contact.first_name.value }}.{{ civicrm_contact.last_name.value }}'
+        context_mapping:
+          contact_id: civicrm_contact.id.value
+        context_processors:
+          format:
+            rules_tokens: {  }
+        provides_mapping: {  }

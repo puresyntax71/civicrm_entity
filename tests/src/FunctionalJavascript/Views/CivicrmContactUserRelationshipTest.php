@@ -6,12 +6,14 @@ namespace Drupal\Tests\civicrm_entity\FunctionalJavascript\Views;
 
 use Drupal\Core\Database\Database;
 use Drupal\Tests\civicrm_entity\FunctionalJavascript\CivicrmEntityTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests for CiviCRM Contact to User Views Relationships.
- *
- * @group civicrm_entity
  */
+#[Group('civicrm_entity')]
+#[RunTestsInSeparateProcesses]
 final class CivicrmContactUserRelationshipTest extends CivicrmEntityTestBase {
 
   /**

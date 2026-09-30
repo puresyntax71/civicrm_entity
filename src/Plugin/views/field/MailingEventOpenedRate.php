@@ -15,7 +15,7 @@ class MailingEventOpenedRate extends MailingEvent {
   /**
    * {@inheritdoc}
    */
-  public function getValue(ResultRow $values, $field = NULL) {
+  public function getValue(ResultRow $values, $field = NULL): mixed {
     $value = NumericField::getValue($values);
 
     if (!class_exists('CRM_Mailing_Event_BAO_Delivered') || !class_exists('CRM_Mailing_Event_BAO_Opened')) {

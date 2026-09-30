@@ -1,0 +1,20 @@
+uuid: 2b8e04c1-c5ce-4aa0-a6d7-4509f7f4700d
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.civicrm_activity.field_ce_meeting_note
+  module:
+    - civicrm_entity
+id: civicrm_activity.meeting.field_ce_meeting_note
+field_name: field_ce_meeting_note
+entity_type: civicrm_activity
+bundle: meeting
+label: 'Meeting note'
+description: ''
+required: false
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings: {  }
+field_type: string

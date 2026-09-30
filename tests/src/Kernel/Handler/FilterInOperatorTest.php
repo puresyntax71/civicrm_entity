@@ -3,12 +3,13 @@
 namespace Drupal\Tests\civicrm_entity\Kernel\Handler;
 
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Test InOperator.
- *
- * @group civicrim_entity
  */
+#[Group('civicrm_entity')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class FilterInOperatorTest extends KernelHandlerTestBase {
 
   /**

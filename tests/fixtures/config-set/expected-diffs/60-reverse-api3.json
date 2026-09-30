@@ -1,0 +1,17 @@
+{
+    "form_displays": [
+        "civicrm_payment_processor.civicrm_payment_processor.default"
+    ],
+    "views": {
+        "ce_contribution_source_sort": {
+            "*": [
+                "exception"
+            ]
+        }
+    },
+    "views_data": {
+        "civicrm_contribution": [
+            "source"
+        ]
+    }
+}

@@ -27,7 +27,7 @@ class CiviCrmContactUser extends CiviCrmBridgeRelationshipBase implements Logger
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->civicrmApi = $container->get('civicrm_entity.api');
     $instance->setLogger($container->get('logger.channel.civicrm_entity'));
@@ -37,7 +37,7 @@ class CiviCrmContactUser extends CiviCrmBridgeRelationshipBase implements Logger
   /**
    * {@inheritdoc}
    */
-  public function defineOptions() {
+  public function defineOptions(): array {
     $options = parent::defineOptions();
     $options['domain_id'] = ['default' => NULL];
     return $options;

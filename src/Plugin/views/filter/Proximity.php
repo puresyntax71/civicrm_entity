@@ -54,7 +54,7 @@ class Proximity extends FilterPluginBase implements LoggerAwareInterface {
   /**
    * {@inheritdoc}
    */
-  public function defineOptions() {
+  public function defineOptions(): array {
     $options = parent::defineOptions();
 
     $options['value'] = [

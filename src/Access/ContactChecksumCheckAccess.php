@@ -58,12 +58,17 @@ class ContactChecksumCheckAccess implements AccessInterface, LoggerAwareInterfac
    *   The access result.
    */
   public function access(AccountInterface $account, Route $route) {
+    $cache_contexts = [
+      'user.roles',
+      'url.query_args:cid1',
+      'url.query_args:cs',
+    ];
     $options = unserialize($route->getRequirement('var_options'));
 
     $access_by_role = !empty(array_intersect(array_filter($options['role']), $account->getRoles()));
     if ($access_by_role) {
       $this->logger->info('Access by role');
-      return AccessResult::allowed();
+      return AccessResult::allowed()->addCacheContexts($cache_contexts);
     }
     $request = $this->requestStack->getCurrentRequest();
 
@@ -72,17 +77,33 @@ class ContactChecksumCheckAccess implements AccessInterface, LoggerAwareInterfac
 
     if (empty($cid1) || empty($checksum)) {
       $this->logger->info('No cid1 or cs param');
-      return AccessResult::forbidden();
+      return AccessResult::forbidden()->addCacheContexts($cache_contexts);
     }
 
-    // This forces a call to Civicrm initialize.
-    $this->civicrmApi->getFields('Contact');
+    return ($this->validateChecksum($cid1, (string) $checksum)
+      ? AccessResult::allowed()
+      : AccessResult::forbidden())
+      ->addCacheContexts($cache_contexts);
+  }
 
+  /**
+   * Whether a checksum is valid for a contact.
+   *
+   * Contact.validateChecksum is an API4-only action with no API3 counterpart
+   * and no place in the gateway's record contract, so this is the one
+   * deliberate direct API4 call outside src/Api/. The route access check and
+   * the Views access plugin both come through here rather than each carrying
+   * a copy.
+   *
+   * @see \Drupal\civicrm_entity\Plugin\views\access\ContactChecksum
+   */
+  public function validateChecksum(int $contactId, string $checksum): bool {
+    $this->civicrmApi->civicrmInitialize();
     $results = Contact::validateChecksum(FALSE)
-      ->setContactId($cid1)
+      ->setContactId($contactId)
       ->setChecksum($checksum)
       ->execute();
-    return empty($results[0]['valid']) ? AccessResult::forbidden() : AccessResult::allowed();
+    return !empty($results[0]['valid']);
   }
 
 }

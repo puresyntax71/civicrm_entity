@@ -5,12 +5,13 @@ namespace Drupal\Tests\civicrm_entity\Kernel;
 use Drupal\civicrm_entity\Entity\ContentUninstallValidator;
 use Drupal\civicrm_entity\ModuleInstaller as LegacyModuleInstaller;
 use Drupal\civicrm_entity_bundles\Plugin\SectionStorage\CivicrmEntityBundlesDefaultsSectionStorage;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests entity definition.
- *
- * @group civicrim_entity
  */
+#[Group('civicrm_entity')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 class CivicrmEntityTypeTest extends CivicrmEntityTestBase {
 
   /**
@@ -27,6 +28,25 @@ class CivicrmEntityTypeTest extends CivicrmEntityTestBase {
     $this->assertEquals('/civicrm-event/{civicrm_event}', $links['canonical']);
     $this->assertEquals('/civicrm-event/{civicrm_event}/edit', $links['edit-form']);
     $this->assertEquals('/admin/structure/civicrm-entity/civicrm-event', $links['collection']);
+  }
+
+  /**
+   * An entity whose label field is empty still has a string label.
+   *
+   * Core links to entities by label and escapes the title as a string, so a
+   * NULL label fatals every Views page and view display that links to the
+   * entity (upgrade-test finding F-UT9).
+   */
+  public function testLabelFallsBackWhenTheLabelFieldIsEmpty(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('civicrm_event');
+    $event = $storage->create(['id' => 12]);
+    $label = $event->label();
+    $this->assertIsString($label);
+    $this->assertNotSame('', $label);
+    $this->assertStringContainsString('12', $label);
+
+    $event->set('title', 'Annual gala');
+    $this->assertSame('Annual gala', $event->label());
   }
 
   /**

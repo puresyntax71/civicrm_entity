@@ -80,7 +80,7 @@ class DrupalUserExistsContactId extends RulesConditionBase implements ContainerF
         }
       }
     }
-    catch (\CiviCRM_API3_Exception $e) {
+    catch (\Exception $e) {
       return FALSE;
     }
     return FALSE;

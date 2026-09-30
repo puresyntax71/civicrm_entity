@@ -12,7 +12,7 @@ class ContentUninstallValidator extends EntityContentUninstallValidator {
   /**
    * {@inheritdoc}
    */
-  public function validate($module) {
+  public function validate($module): array {
     if ($module === 'civicrm_entity') {
       return [];
     }

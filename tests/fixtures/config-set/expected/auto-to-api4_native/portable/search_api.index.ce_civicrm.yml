@@ -1,0 +1,64 @@
+uuid: aba82073-d1b0-45a7-b0d0-9f84d0938caf
+langcode: en
+status: true
+dependencies:
+  config:
+    - search_api.server.ce_db
+  module:
+    - civicrm_entity
+id: ce_civicrm
+name: 'CE CiviCRM index'
+description: 'Indexes CiviCRM contacts and contributions for the configuration set.'
+read_only: false
+field_settings:
+  contact_type:
+    label: 'Contact Type'
+    datasource_id: 'entity:civicrm_contact'
+    property_path: contact_type
+    type: string
+    dependencies:
+      module:
+        - civicrm_entity
+  contribution_source:
+    label: 'Contribution Source'
+    datasource_id: 'entity:civicrm_contribution'
+    property_path: source
+    type: string
+    dependencies:
+      module:
+        - civicrm_entity
+  display_name:
+    label: 'Display Name'
+    datasource_id: 'entity:civicrm_contact'
+    property_path: display_name
+    type: text
+    dependencies:
+      module:
+        - civicrm_entity
+  total_amount:
+    label: 'Total Amount'
+    datasource_id: 'entity:civicrm_contribution'
+    property_path: total_amount
+    type: decimal
+    dependencies:
+      module:
+        - civicrm_entity
+datasource_settings:
+  'entity:civicrm_contact': {  }
+  'entity:civicrm_contribution': {  }
+processor_settings:
+  add_url: {  }
+  aggregated_field: {  }
+  custom_value: {  }
+  entity_type: {  }
+  language_with_fallback: {  }
+  rendered_item: {  }
+tracker_settings:
+  default:
+    indexing_order: fifo
+options:
+  cron_limit: 50
+  delete_on_fail: true
+  index_directly: false
+  track_changes_in_references: true
+server: ce_db

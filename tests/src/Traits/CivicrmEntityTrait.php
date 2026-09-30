@@ -53,6 +53,12 @@ trait CivicrmEntityTrait {
     $setup->installFiles();
     $setup->installDatabase();
 
+    // The test installer creates a fresh CiviCRM dispatcher after Drupal's
+    // container has compiled. Attach Drupal's tagged subscribers to it.
+    if ($this->container->has('civicrm.event_subscriber_registrar')) {
+      $this->container->get('civicrm.event_subscriber_registrar')->register();
+    }
+
     // @todo we need an event subscriber to rebuild definitions if this saves.
     $this->config('civicrm_entity.settings')
       ->set('enabled_entity_types', [

@@ -4,7 +4,7 @@ namespace Drupal\civicrm_entity\Plugin\views\filter;
 
 use Drupal\Core\Database\Query\Condition;
 use Drupal\views\Attribute\ViewsFilter;
-use Drupal\views\Plugin\ViewsPluginManager;
+use Drupal\views\Plugin\ViewsHandlerManager;
 use Drupal\views\Plugin\views\filter\NumericFilter;
 use Drupal\views\Plugin\views\query\Sql;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -23,15 +23,21 @@ class ActivityContactRecord extends NumericFilter {
     $plugin_id,
     $plugin_definition,
     #[Autowire(service: 'plugin.manager.views.join')]
-    protected ViewsPluginManager $joinPluginManager,
+    protected ViewsHandlerManager $joinPluginManager,
   ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
   }
 
   /**
-   * The mapping explicitly set for the record types.
+   * Activity contact field name to civicrm_activity_contact.record_type_id.
    *
    * @var array
+   *
+   * Keyed by base-field name. The assignee and target entries were keyed
+   * 'assignee_id' and 'target_id' until 2026-08-30, which matched no base
+   * field in any backend mode.
+   *
+   * @see docs/outstanding-punch-list.md B1
    *
    * The actual API call is:
    *
@@ -43,9 +49,9 @@ class ActivityContactRecord extends NumericFilter {
    * @endcode
    */
   protected $recordTypeMapping = [
-    'assignee_id' => 1,
+    'assignee_contact_id' => 1,
     'source_contact_id' => 2,
-    'target_id' => 3,
+    'target_contact_id' => 3,
   ];
 
   /**
@@ -70,11 +76,16 @@ class ActivityContactRecord extends NumericFilter {
 
     $field = "$civicrm_activity_contact_table_alias.contact_id";
     $info = $this->operators();
+    // An unmapped field used to reach the array read below and emit an
+    // undefined-key warning, then evaluate to NULL and silently drop the
+    // filter -- the view returned every activity and looked like it had
+    // applied a filter. Resolve first, and add no condition if there is none.
+    $recordType = $this->recordTypeMapping[$this->realField] ?? NULL;
 
-    if (!empty($info[$this->operator]['method']) && $this->recordTypeMapping[$this->realField]) {
+    if (!empty($info[$this->operator]['method']) && $recordType !== NULL) {
       $condition = new Condition('AND');
       $condition->condition($field, $this->value['value'], $this->operator);
-      $condition->condition("$civicrm_activity_contact_table_alias.record_type_id", $this->recordTypeMapping[$this->realField]);
+      $condition->condition("$civicrm_activity_contact_table_alias.record_type_id", $recordType);
 
       $this->query->addWhere($this->options['group'], $condition);
     }

@@ -2,7 +2,7 @@
 
 namespace Drupal\civicrm_entity\Plugin\views\access;
 
-use Civi\Api4\Contact;
+use Drupal\civicrm_entity\Access\ContactChecksumCheckAccess;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -22,11 +22,11 @@ use Symfony\Component\Routing\Route;
 class ContactChecksum extends Role implements CacheableDependencyInterface {
 
   /**
-   * The CiviCRM API service.
+   * The checksum access check the route requirement also uses.
    *
-   * @var \Drupal\civicrm_entity\CiviCrmApiInterface
+   * @var \Drupal\civicrm_entity\Access\ContactChecksumCheckAccess
    */
-  protected $civicrmApi;
+  protected ContactChecksumCheckAccess $checksumAccess;
 
   /**
    * The request stack.
@@ -38,10 +38,10 @@ class ContactChecksum extends Role implements CacheableDependencyInterface {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->requestStack = $container->get('request_stack');
-    $instance->civicrmApi = $container->get('civicrm_entity.api');
+    $instance->checksumAccess = $container->get('civicrm_entity.contact_checksum_access_checker');
 
     return $instance;
   }
@@ -49,7 +49,7 @@ class ContactChecksum extends Role implements CacheableDependencyInterface {
   /**
    * {@inheritdoc}
    */
-  public function access(AccountInterface $account) {
+  public function access(AccountInterface $account): bool {
     // Check if logged in and has access.
     $logged_in_access = parent::access($account);
 
@@ -58,18 +58,12 @@ class ContactChecksum extends Role implements CacheableDependencyInterface {
     }
     $request = $this->requestStack->getCurrentRequest();
     $cid1 = filter_var($request->query->get('cid1'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    $checksum = $request->query->get('cs');
-
-    // Force CiviCRM to be intialized - ideally we'd use the api
-    // wrapper however it's api3 and we need api4.
-    // This forces a call to Civicrm initialize.
-    $this->civicrmApi->getFields('Contact');
-
-    $results = Contact::validateChecksum(FALSE)
-      ->setContactId($cid1)
-      ->setChecksum($checksum)
-      ->execute();
-    return !empty($results[0]['valid']) ?? FALSE;
+    $checksum = (string) $request->query->get('cs');
+    if (empty($cid1) || $checksum === '') {
+      return FALSE;
+    }
+    // One implementation, shared with the route access check.
+    return $this->checksumAccess->validateChecksum($cid1, $checksum);
   }
 
   /**
@@ -83,7 +77,7 @@ class ContactChecksum extends Role implements CacheableDependencyInterface {
   /**
    * {@inheritdoc}
    */
-  public function getCacheMaxAge() {
+  public function getCacheMaxAge(): int {
     // Ideally we would expire based on the age of the checksum
     // however this might not work for anon users. So no caching.
     // https://www.drupal.org/docs/drupal-apis/cache-api/cache-max-age
@@ -93,17 +87,17 @@ class ContactChecksum extends Role implements CacheableDependencyInterface {
   /**
    * {@inheritdoc}
    */
-  public function getCacheContexts() {
+  public function getCacheContexts(): array {
     $contexts = parent::getCacheContexts();
-    $contexts[] = 'url.query_args:checksum';
-    $contexts[] = 'url.query_args:cid';
+    $contexts[] = 'url.query_args:cid1';
+    $contexts[] = 'url.query_args:cs';
     return $contexts;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getCacheTags() {
+  public function getCacheTags(): array {
     return [];
   }
 

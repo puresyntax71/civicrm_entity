@@ -2,9 +2,11 @@
 
 namespace Drupal\civicrm_entity\Plugin\views\relationship;
 
+use Drupal\civicrm_entity\CiviCrmApiInterface;
 use Drupal\civicrm_entity\Plugin\views\relationship\EntityReverse as CivicrmEntityReverse;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\views\Attribute\ViewsRelationship;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Relationship for referencing civicrm_contact and civicrm_relationship.
@@ -13,9 +15,23 @@ use Drupal\views\Attribute\ViewsRelationship;
 class CiviCrmRelationship extends CivicrmEntityReverse {
 
   /**
+   * The CiviCRM API.
+   */
+  protected CiviCrmApiInterface $civicrmApi;
+
+  /**
    * {@inheritdoc}
    */
-  protected function defineOptions() {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->civicrmApi = $container->get('civicrm_entity.api');
+    return $instance;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function defineOptions(): array {
     $options = parent::defineOptions();
     $options['relationship_type'] = ['default' => []];
     $options['relationship_state'] = ['default' => FALSE];
@@ -47,7 +63,7 @@ class CiviCrmRelationship extends CivicrmEntityReverse {
    * Get the list of relationship types.
    */
   private function getRelationshipTypes() {
-    $relTypes = \Drupal::service('civicrm_entity.api')->get('RelationshipType', [
+    $relTypes = $this->civicrmApi->get('RelationshipType', [
       'return' => ["id", "label_a_b", "label_b_a"],
       'options' => ['limit' => 0],
     ]);

@@ -40,14 +40,14 @@ class Condition extends ConditionBase {
   /**
    * {@inheritdoc}
    */
-  public function exists($field, $langcode = NULL) {
+  public function exists($field, $langcode = NULL): static {
     return $this->condition($field, NULL, 'IS NOT NULL', $langcode);
   }
 
   /**
    * {@inheritdoc}
    */
-  public function notExists($field, $langcode = NULL) {
+  public function notExists($field, $langcode = NULL): static {
     return $this->condition($field, NULL, 'IS NULL', $langcode);
   }
 

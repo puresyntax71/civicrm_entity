@@ -1,0 +1,19 @@
+uuid: 9bf34ed5-ca8b-43db-8d10-d59506f38f3d
+langcode: en
+status: true
+dependencies:
+  module:
+    - civicrm_entity
+    - text
+id: civicrm_event.field_ce_venue_notes
+field_name: field_ce_venue_notes
+entity_type: civicrm_event
+type: text_long
+settings: {  }
+module: text
+locked: false
+cardinality: 1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false

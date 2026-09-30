@@ -1,0 +1,58 @@
+uuid: 4a5590dc-2b80-42fb-bd8e-391b35f56752
+langcode: en
+status: true
+dependencies:
+  module:
+    - civicrm_entity
+    - options
+id: civicrm_entity_financial_trxn.civicrm_entity_financial_trxn.default
+targetEntityType: civicrm_entity_financial_trxn
+bundle: civicrm_entity_financial_trxn
+mode: default
+content:
+  amount:
+    type: number_decimal
+    label: above
+    settings:
+      thousand_separator: ''
+      decimal_separator: .
+      scale: 2
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 4
+    region: content
+  entity_id:
+    type: number_integer
+    label: above
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 2
+    region: content
+  entity_table:
+    type: list_default
+    label: above
+    settings: {  }
+    third_party_settings: {  }
+    weight: 1
+    region: content
+  financial_trxn_id:
+    type: entity_reference_label
+    label: above
+    settings:
+      link: true
+    third_party_settings: {  }
+    weight: 3
+    region: content
+  id:
+    type: number_integer
+    label: above
+    settings:
+      thousand_separator: ''
+      prefix_suffix: true
+    third_party_settings: {  }
+    weight: 0
+    region: content
+hidden:
+  search_api_excerpt: true

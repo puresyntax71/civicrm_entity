@@ -25,7 +25,7 @@ class StateProvinceIsoFormatter extends FormatterBase {
   /**
    * {@inheritdoc}
    */
-  public static function isApplicable(FieldDefinitionInterface $field_definition) {
+  public static function isApplicable(FieldDefinitionInterface $field_definition): bool {
     return parent::isApplicable($field_definition) && $field_definition->getName() === 'state_province_id';
   }
 
@@ -47,7 +47,7 @@ class StateProvinceIsoFormatter extends FormatterBase {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     return new static(
       $plugin_id,
       $plugin_definition,
@@ -63,7 +63,7 @@ class StateProvinceIsoFormatter extends FormatterBase {
   /**
    * {@inheritdoc}
    */
-  public function viewElements(FieldItemListInterface $items, $langcode) {
+  public function viewElements(FieldItemListInterface $items, $langcode): array {
     $elements = [];
 
     foreach ($items as $delta => $item) {
@@ -78,7 +78,7 @@ class StateProvinceIsoFormatter extends FormatterBase {
 
         $value = $values[0]['abbreviation'];
       }
-      catch (\CiviCRM_API3_Exception $e) {
+      catch (\Exception $e) {
         // Don't do anything.
       }
 

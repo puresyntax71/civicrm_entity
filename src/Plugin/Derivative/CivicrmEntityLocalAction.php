@@ -36,7 +36,7 @@ class CivicrmEntityLocalAction extends DeriverBase implements ContainerDeriverIn
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, $base_plugin_id) {
+  public static function create(ContainerInterface $container, $base_plugin_id): static {
     return new static(
       $container->get('entity_type.manager')
     );
@@ -45,7 +45,7 @@ class CivicrmEntityLocalAction extends DeriverBase implements ContainerDeriverIn
   /**
    * {@inheritdoc}
    */
-  public function getDerivativeDefinitions($base_plugin_definition) {
+  public function getDerivativeDefinitions($base_plugin_definition): array {
     $this->derivatives = [];
 
     $civicrm_entities = array_filter($this->entityTypeManager->getDefinitions(), function (EntityTypeInterface $type) {

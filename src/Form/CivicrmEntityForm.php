@@ -62,7 +62,7 @@ class CivicrmEntityForm extends ContentEntityForm {
    * If this CiviCRM Entity type supports bundles, we hijack the loaded entity
    * form display to be one for the root entity, not the bundle.
    */
-  public function setFormDisplay(EntityFormDisplayInterface $form_display, FormStateInterface $form_state) {
+  public function setFormDisplay(EntityFormDisplayInterface $form_display, FormStateInterface $form_state): static {
     $entity_type = $this->entity->getEntityType();
     if ($entity_type->hasKey('bundle')) {
       $entity_display_repository = \Drupal::service('entity_display.repository');
@@ -128,7 +128,7 @@ class CivicrmEntityForm extends ContentEntityForm {
   /**
    * {@inheritdoc}
    */
-  public function save(array $form, FormStateInterface $form_state) {
+  public function save(array $form, FormStateInterface $form_state): int {
     $insert = $this->entity->isNew();
     $result = $this->entity->save();
 

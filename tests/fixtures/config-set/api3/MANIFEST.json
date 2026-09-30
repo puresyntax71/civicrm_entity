@@ -1,0 +1,111 @@
+{
+    "generated_on": "2026-09-03T09:34:24-05:00",
+    "site_uri": "http://distro11.upsun.me",
+    "drupal_version": "11.4.5",
+    "civicrm_version": "6.16.5",
+    "civicrm_entity_version": "4.0.8",
+    "civicrm_entity_line": "4.0.x",
+    "api_backend": null,
+    "enabled_components": [
+        "CiviEvent",
+        "CiviContribute",
+        "CiviMember",
+        "CiviMail",
+        "CiviCase",
+        "CiviReport",
+        "CiviCampaign"
+    ],
+    "counts": {
+        "portable": {
+            "core.base_field_override": 2,
+            "core.entity_form_display": 55,
+            "core.entity_view_display": 55,
+            "field.field": 3,
+            "field.storage": 3,
+            "rules.reaction": 2,
+            "search_api.index": 1,
+            "search_api.server": 1,
+            "views.view": 57
+        },
+        "site": {
+            "views.view": 3
+        }
+    },
+    "bundles_used": {
+        "civicrm_activity": [
+            "meeting"
+        ],
+        "civicrm_event": [
+            "conference"
+        ]
+    },
+    "custom_value_tables": [
+        "civicrm_value_ce_sample_mul_4",
+        "civicrm_value_ce_sample_sin_5",
+        "civicrm_value_constituent_information_1",
+        "civicrm_value_donor_information_3",
+        "civicrm_value_food_preference_2"
+    ],
+    "custom_field_map": {
+        "civicrm_contact": {
+            "Most Important Issue": "custom_1",
+            "Marital Status": "custom_2",
+            "Marriage Date": "custom_3",
+            "Label": "custom_7",
+            "Amount": "custom_8",
+            "When": "custom_9",
+            "Sample Text": "custom_10",
+            "Sample Rich Text": "custom_11",
+            "Sample Contact Reference": "custom_12",
+            "Sample Entity Reference": "custom_13"
+        },
+        "civicrm_contribution": {
+            "How long have you been a donor?": "custom_6",
+            "Known areas of interest": "custom_5"
+        },
+        "civicrm_participant": {
+            "Soup Selection": "custom_4"
+        }
+    },
+    "tolerated_custom_components": {
+        "core.entity_form_display.civicrm_contact.civicrm_contact.default": [
+            "custom_1",
+            "custom_10",
+            "custom_11",
+            "custom_12",
+            "custom_13",
+            "custom_2",
+            "custom_3",
+            "custom_7",
+            "custom_8",
+            "custom_9"
+        ],
+        "core.entity_form_display.civicrm_contribution.civicrm_contribution.default": [
+            "custom_5",
+            "custom_6"
+        ],
+        "core.entity_form_display.civicrm_participant.civicrm_participant.default": [
+            "custom_4"
+        ],
+        "core.entity_view_display.civicrm_contact.civicrm_contact.default": [
+            "custom_1",
+            "custom_10",
+            "custom_11",
+            "custom_12",
+            "custom_13",
+            "custom_2",
+            "custom_3",
+            "custom_7",
+            "custom_8",
+            "custom_9"
+        ],
+        "core.entity_view_display.civicrm_contribution.civicrm_contribution.default": [
+            "custom_5",
+            "custom_6"
+        ],
+        "core.entity_view_display.civicrm_participant.civicrm_participant.default": [
+            "custom_4"
+        ]
+    },
+    "phantom_field_dependencies": []
+}

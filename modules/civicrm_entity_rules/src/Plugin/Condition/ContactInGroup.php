@@ -87,7 +87,7 @@ class ContactInGroup extends RulesConditionBase implements ContainerFactoryPlugi
         }
       }
     }
-    catch (\CiviCRM_API3_Exception $e) {
+    catch (\Exception $e) {
       return FALSE;
     }
     return FALSE;

@@ -1,0 +1,108 @@
+{
+    "form_displays": [
+        "civicrm_pledge.civicrm_pledge.default",
+        "civicrm_pledge_payment.civicrm_pledge_payment.default"
+    ],
+    "view_displays": [
+        "civicrm_membership_payment.civicrm_membership_payment.default",
+        "civicrm_participant_payment.civicrm_participant_payment.default",
+        "civicrm_recurring_entity.civicrm_recurring_entity.default"
+    ],
+    "views": {
+        "ce_action_schedule": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_address": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_case": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_contact": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_contact_custom": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_contribution": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_contribution_page": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_contribution_source": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_custom_group": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_event": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_group": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_membership": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_membership_type": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_participant": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_pledge": {
+            "*": [
+                "exception"
+            ]
+        },
+        "ce_price_set": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_relationship": {
+            "*": [
+                "broken_handlers"
+            ]
+        },
+        "ce_tag": {
+            "*": [
+                "broken_handlers"
+            ]
+        }
+    },
+    "views_data": {
+        "civicrm_address": [
+            "world_region"
+        ]
+    }
+}

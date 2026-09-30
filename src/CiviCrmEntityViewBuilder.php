@@ -13,7 +13,7 @@ class CiviCrmEntityViewBuilder extends EntityViewBuilder {
   /**
    * {@inheritdoc}
    */
-  protected function getBuildDefaults(EntityInterface $entity, $view_mode) {
+  protected function getBuildDefaults(EntityInterface $entity, $view_mode): array {
     $defaults = parent::getBuildDefaults($entity, $view_mode);
 
     // Set a default theme.

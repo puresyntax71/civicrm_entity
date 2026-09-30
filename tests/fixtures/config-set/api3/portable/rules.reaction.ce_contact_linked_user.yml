@@ -1,0 +1,49 @@
+uuid: fefdab1f-4be7-4ecc-93ed-f8dc71c7c1df
+langcode: en
+status: true
+dependencies: {  }
+id: ce_contact_linked_user
+label: 'CE: load the Drupal user linked to a contact'
+events:
+  -
+    event_name: 'rules_entity_insert:civicrm_contact'
+description: 'Reacts to a new CiviCRM contact and loads the already linked Drupal user.'
+tags:
+  - civicrm_entity_config_set
+config_version: '3'
+expression:
+  id: rules_rule
+  uuid: 851b1222-e4f2-4d32-959c-0ffe87ad394e
+  weight: 0
+  conditions:
+    id: rules_and
+    uuid: f2fc3a27-008e-45d1-a3a3-3945e946a3c5
+    weight: 0
+    conditions:
+      -
+        id: rules_condition
+        uuid: 35d3916d-9e69-4ad9-9ed7-c17198812d04
+        weight: 0
+        condition_id: civicrm_entity_drupal_user_exists
+        negate: false
+        context_values: {  }
+        context_mapping:
+          civicrm_contact: civicrm_contact
+        context_processors: {  }
+        provides_mapping: {  }
+  actions:
+    id: rules_action_set
+    uuid: 8e431f7a-ae84-4982-bb89-7a600a7c506f
+    weight: 0
+    actions:
+      -
+        id: rules_action
+        uuid: 785f958f-2cd0-4e69-a1b8-5f20b7427aaf
+        weight: 0
+        action_id: civicrm_entity_load_linked_user
+        context_values: {  }
+        context_mapping:
+          contact_id: civicrm_contact.id.value
+        context_processors: {  }
+        provides_mapping:
+          user_fetched: ce_linked_user

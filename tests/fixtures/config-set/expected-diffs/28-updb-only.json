@@ -1,0 +1,17 @@
+{
+  "rules": {"plugins": ["*"], "reactions": ["*"]},
+  "vbo": ["civicrm_contact_add_to_group"],
+  "search_api": {"ce_civicrm": ["item_ids_ok", "fields_ok", "server_ok"]},
+  "view_displays": [
+    "civicrm_pledge.civicrm_pledge.default",
+    "civicrm_pledge_payment.civicrm_pledge_payment.default"
+  ],
+  "views": {
+    "ce_activity": {"*": ["broken_handlers"]},
+    "ce_event": {"*": ["broken_handlers"]}
+  },
+  "views_data": {
+    "civicrm_activity": ["assignee_id", "target_id", "bundle"],
+    "civicrm_event": ["bundle"]
+  }
+}

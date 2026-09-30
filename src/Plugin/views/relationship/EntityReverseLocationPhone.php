@@ -40,7 +40,7 @@ class EntityReverseLocationPhone extends EntityReverseLocation {
   /**
    * {@inheritdoc}
    */
-  protected function defineOptions() {
+  protected function defineOptions(): array {
     $options = parent::defineOptions();
     $options['phone_type'] = ['default' => 0];
     return $options;

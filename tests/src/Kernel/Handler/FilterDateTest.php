@@ -3,12 +3,13 @@
 namespace Drupal\Tests\civicrm_entity\Kernel\Handler;
 
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Test Date.
- *
- * @group civicrim_entity
  */
+#[Group('civicrm_entity')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class FilterDateTest extends KernelHandlerTestBase {
 
   /**

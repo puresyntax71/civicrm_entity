@@ -1,0 +1,22 @@
+uuid: 411d5623-d6dd-4e0d-bea6-2a941fa8c403
+langcode: en
+status: true
+dependencies:
+  config:
+    - field.storage.civicrm_event.field_ce_venue_notes
+  module:
+    - civicrm_entity
+    - text
+id: civicrm_event.conference.field_ce_venue_notes
+field_name: field_ce_venue_notes
+entity_type: civicrm_event
+bundle: conference
+label: 'Venue notes'
+description: ''
+required: false
+translatable: true
+default_value: {  }
+default_value_callback: ''
+settings:
+  allowed_formats: {  }
+field_type: text_long

@@ -1,0 +1,18 @@
+uuid: deaedad3-4568-4da9-8b10-92c5bd3287b3
+langcode: en
+status: true
+dependencies:
+  module:
+    - search_api_db
+id: ce_db
+name: 'CE database server'
+description: 'Database backed server for the civicrm_entity configuration set.'
+backend: search_api_db
+backend_config:
+  database: 'default:default'
+  min_chars: 3
+  matching: words
+  phrase: bigram
+  autocomplete:
+    suggest_suffix: true
+    suggest_words: true

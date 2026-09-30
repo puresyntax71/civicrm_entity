@@ -2,11 +2,13 @@
 
 namespace Drupal\Tests\civicrm_entity\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
+
 /**
  * Tests base field generation.
- *
- * @group civicrim_entity
  */
+#[Group('civicrm_entity')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 class CivicrmBaseFieldTest extends CivicrmEntityTestBase {
 
   /**

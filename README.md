@@ -11,9 +11,9 @@ You should ensure that your `composer.json` file has versioned requirements for 
 For example:
 
 ``` json
-       "civicrm/civicrm-core": "^5.63",
-       "civicrm/civicrm-packages": "^5.63",
-       "civicrm/civicrm-drupal-8": "^5.63",
+       "civicrm/civicrm-core": "^6.16.5",
+       "civicrm/civicrm-packages": "^6.16.5",
+       "civicrm/civicrm-drupal-8": "^6.16.5",
 ```
 
 ## Optional integrations
@@ -30,13 +30,16 @@ integration module only when its dependency supports your Drupal core version:
 | Field Group bundle support | `civicrm_entity_field_group` | `field_group` |
 | Display Suite bundle settings | `civicrm_entity_ds` | `ds` |
 
-The currently published releases of these dependencies support Drupal 11 but
-not Drupal 12. Their integration modules therefore remain Drupal 11-only until
-upstream Drupal 12 support is available.
+The integration modules declare the same core compatibility as CiviCRM Entity
+itself, Drupal 11.3 and 12. Whether one can be installed on a given site depends
+on its dependency: at the time of writing the published releases of these
+contributed modules support Drupal 11 but not yet Drupal 12, so on Drupal 12 an
+integration becomes installable when its dependency ships a compatible release.
 
-When an existing Drupal 11 site is updated, the corresponding integration
-submodule is enabled automatically if its external dependency is already
-enabled. New installations can enable the integrations they need explicitly.
+Integrations are never enabled automatically. When an existing site is updated,
+the update report lists any integration whose dependency is already installed so
+you can enable the ones you actually want, for example with
+`drush en civicrm_entity_rules`.
 
 Fullcalendar View is a test-only integration and is likewise tested only on a
 supported Drupal core version.
@@ -58,6 +61,82 @@ We do our best to support as many versions of CiviCRM Core as is feasible.
 
 CiviCRM Entity is primarily tested and developed with a focus on Extended Support Release (ESR) versions of CiviCRM. Updates needed due to CiviCRM Core are typically driven by reported issues or contributed changes. While it's uncommon for a newer CiviCRM version to encounter issues, for best success use the ESR version.
 https://civicrm.org/esr
+
+## API3/API4 compatibility routing
+
+The `api_backend` setting under Advanced settings decides two separate things:
+which CiviCRM API runs each operation, and which field names and types Drupal
+sees. The first two options keep the existing Drupal entity type IDs and
+base-field names, so you can move between them freely:
+
+- `auto` selects API4 or API3 from the checked-in, per-operation compatibility
+  matrix before execution.
+- `api3` runs everything through the API3 compatibility client. It is what a
+  site upgraded from a release before this setting existed runs, and the mode to
+  fall back to if an API4 route misbehaves.
+
+New installations are configured with `api4_native`, described below: a new
+site has no existing configuration to keep backward compatible, so it starts on
+CiviCRM's own field names. Existing sites are different. `civicrm_entity_update_11001()`
+pins them to `api3`, and no update hook moves them off it, because renaming base
+fields underneath live displays, Views and custom code is an administrator's
+decision rather than an upgrade's. A configuration object which has lost the
+setting entirely also runs as `api3`, since a missing key means it was written
+before the key existed.
+
+An API4 operation is never retried through API3 after execution starts. API3
+remains isolated in the compatibility client for entities or domain workflows
+which do not yet have equivalent API4 behavior.
+
+The third option is different in kind:
+
+- `api4_native` uses CiviCRM API4 on its own terms, with no API3 compatibility.
+  Field names and types come straight from API4 `getFields`, and routing comes
+  from live API4 discovery rather than the compatibility matrix.
+
+Changing into or out of `api4_native` changes the site's entity schema. One base
+field is renamed -- Contribution's `contribution_source` becomes `source` -- and
+the API3-only fields are no longer present: Contribution's `soft_credit_to`,
+`note`, `batch_id`, `honor_contact_id`, `payment_processor` and others,
+Contact's `current_employer`, Address's `world_region`. API4 fields CiviCRM
+Entity has never exposed appear in their place, such as Contact's primary and
+billing address, email and phone. Custom fields keep their `custom_N` names,
+because API4 spells them `GroupName.FieldName` and a dot cannot be a Drupal
+field name. API3 input spellings such as `client_id` and `contribution_test`
+are no longer accepted.
+
+Existing field configuration, displays, Views and custom code will need
+updating. After switching, run:
+
+```bash
+drush civicrm-entity:config-rewrite --from=api3          # report
+drush civicrm-entity:config-rewrite --from=api3 --apply  # rewrite
+```
+
+It renames what it can and lists what has no API4 counterpart for you to decide
+on. Run it after the switch, not before. See the project's
+[CiviCRM Entity documentation](docs/index.md).
+
+Run `drush civicrm-entity:api-audit` after an upgrade or after enabling a
+CiviCRM component/extension. The report includes provider availability,
+registered Drupal entity types, operation routing, field drift, and configured
+fields outside the known API3-era field names. Upgrade-time configuration drift
+forces the affected entity to API3 in `auto` without applying a destructive
+entity schema update. See the [Drush command reference](docs/drush-commands.md)
+and [test guide](docs/run-tests.md).
+
+### Adding a write adapter
+
+When a record is written through API4, the module first reproduces the API3
+behaviour that generic API4 CRUD lacks -- derived dates, name-to-ID resolution,
+optimistic locks, action controls -- through a write adapter for the entity.
+The module ships one for each entity that needs it under `src/Api/Write`. A
+module that exposes a CiviCRM extension's entity can add its own: implement
+`Drupal\civicrm_entity\Api\Write\Api4WriteAdapterInterface` (or extend
+`Api4WriteAdapterBase`), return the API3 entity name from `getEntity()`, and
+declare the service with the tag `civicrm_entity.api4_write_adapter`, or with
+`autoconfigure: true`, which applies the tag for you. One adapter per entity:
+a second adapter for the same entity is an error.
 
 ## Issues
 

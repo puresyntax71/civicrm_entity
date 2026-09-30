@@ -51,7 +51,7 @@ class InOperator extends BaseInOperator {
   /**
    * {@inheritdoc}
    */
-  public function getValueOptions() {
+  public function getValueOptions(): ?array {
     if (isset($this->valueOptions)) {
       return $this->valueOptions;
     }
@@ -126,7 +126,7 @@ class InOperator extends BaseInOperator {
   /**
    * {@inheritdoc}
    */
-  public function operators() {
+  public function operators(): array {
     $operators = parent::operators();
     if (!empty($this->definition['allow empty'])) {
       $operators += [

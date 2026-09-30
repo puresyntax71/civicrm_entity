@@ -6,18 +6,269 @@ services:
     parent: logger.channel_base
     arguments: ['civicrm_entity']
 
+  cache.civicrm_entity:
+    class: Drupal\Core\Cache\CacheBackendInterface
+    tags:
+      - { name: cache.bin }
+    factory: ['@cache_factory', get]
+    arguments: [civicrm_entity]
+
+  cache.civicrm_entity_metadata:
+    class: Drupal\Core\Cache\CacheBackendInterface
+    tags:
+      - { name: cache.bin }
+    factory: ['@cache_factory', get]
+    arguments: [civicrm_entity_metadata]
+
   civicrm_entity.api:
     class: 'Drupal\civicrm_entity\CiviCrmApi'
     autowire: true
 
   Drupal\civicrm_entity\CiviCrmApiInterface: '@civicrm_entity.api'
 
+  civicrm_entity.entity_reference_map:
+    class: Drupal\civicrm_entity\Cache\EntityReferenceMap
+    autowire: true
+    arguments:
+      $cache: '@cache.civicrm_entity_metadata'
+
+  Drupal\civicrm_entity\Cache\EntityReferenceMapInterface: '@civicrm_entity.entity_reference_map'
+
+  civicrm_entity.cache_invalidator:
+    class: Drupal\civicrm_entity\Cache\CacheInvalidator
+    autowire: true
+
+  Drupal\civicrm_entity\Cache\CacheInvalidatorInterface: '@civicrm_entity.cache_invalidator'
+
+  civicrm_entity.civicrm_event_subscriber:
+    class: Drupal\civicrm_entity\EventSubscriber\CiviCrmEventSubscriber
+    autoconfigure: false
+    arguments:
+      $configFactory: '@config.factory'
+      $entityTypeManager: '@entity_type.manager'
+      $cacheInvalidator: '@civicrm_entity.cache_invalidator'
+      $cacheTagsInvalidator: '@cache_tags.invalidator'
+      $logger: '@logger.channel.civicrm_entity'
+    tags:
+      - { name: civicrm.event_subscriber }
+
+  civicrm_entity.capability_registry:
+    class: Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistry
+    autowire: true
+    arguments:
+      $civicrm: '@civicrm'
+
+  Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface: '@civicrm_entity.capability_registry'
+
+  civicrm_entity.field_mapper:
+    class: Drupal\civicrm_entity\Api\CiviEntityFieldMapper
+    autowire: true
+    arguments:
+      $civicrm: '@civicrm'
+
+  Drupal\civicrm_entity\Api\CiviEntityFieldMapper: '@civicrm_entity.field_mapper'
+
+  civicrm_entity.api4_metadata_normalizer:
+    class: Drupal\civicrm_entity\Api\Api4MetadataNormalizer
+    autowire: true
+
+  Drupal\civicrm_entity\Api\Api4MetadataNormalizer: '@civicrm_entity.api4_metadata_normalizer'
+
+  civicrm_entity.schema_manifest:
+    class: Drupal\civicrm_entity\Schema\CiviEntitySchemaManifest
+
+  Drupal\civicrm_entity\Schema\CiviEntitySchemaManifest: '@civicrm_entity.schema_manifest'
+
+  civicrm_entity.reviewed_schema:
+    class: Drupal\civicrm_entity\Schema\CiviEntityReviewedSchema
+    autowire: true
+
+  Drupal\civicrm_entity\Schema\CiviEntityReviewedSchema: '@civicrm_entity.reviewed_schema'
+
+  civicrm_entity.api3_client:
+    class: Drupal\civicrm_entity\Api\Api3EntityClient
+    autowire: true
+    arguments:
+      $civicrm: '@civicrm'
+
+  Drupal\civicrm_entity\Api\Api3EntityClient: '@civicrm_entity.api3_client'
+
+  # API3-compatible write adapters, one per entity, collected by tag and
+  # looked up by API3 entity name. A module can add one for an entity of its
+  # own: implement Api4WriteAdapterInterface and either tag the service
+  # civicrm_entity.api4_write_adapter or declare it with autoconfigure.
+  civicrm_entity.api4_write_adapters:
+    class: Drupal\civicrm_entity\Api\Write\Api4WriteAdapterCollection
+    autowire: true
+
+  Drupal\civicrm_entity\Api\Write\Api4WriteAdapterCollection: '@civicrm_entity.api4_write_adapters'
+
+  civicrm_entity.api4_write_adapter.action_schedule:
+    class: Drupal\civicrm_entity\Api\Write\ActionScheduleWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.activity:
+    class: Drupal\civicrm_entity\Api\Write\ActivityWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.address:
+    class: Drupal\civicrm_entity\Api\Write\AddressWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.case:
+    class: Drupal\civicrm_entity\Api\Write\CaseWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.contact:
+    class: Drupal\civicrm_entity\Api\Write\ContactWriteAdapter
+    autowire: true
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.contribution:
+    class: Drupal\civicrm_entity\Api\Write\ContributionWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.custom_field:
+    class: Drupal\civicrm_entity\Api\Write\CustomFieldWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.group_contact:
+    class: Drupal\civicrm_entity\Api\Write\GroupContactWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.loc_block:
+    class: Drupal\civicrm_entity\Api\Write\LocBlockWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.mailing:
+    class: Drupal\civicrm_entity\Api\Write\MailingWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.membership:
+    class: Drupal\civicrm_entity\Api\Write\MembershipWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.participant:
+    class: Drupal\civicrm_entity\Api\Write\ParticipantWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.payment_processor:
+    class: Drupal\civicrm_entity\Api\Write\PaymentProcessorWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.pledge:
+    class: Drupal\civicrm_entity\Api\Write\PledgeWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.pledge_payment:
+    class: Drupal\civicrm_entity\Api\Write\PledgePaymentWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_write_adapter.relationship:
+    class: Drupal\civicrm_entity\Api\Write\RelationshipWriteAdapter
+    tags:
+      - { name: civicrm_entity.api4_write_adapter }
+
+  civicrm_entity.api4_client:
+    class: Drupal\civicrm_entity\Api\Api4EntityClient
+    autowire: true
+    arguments:
+      $civicrm: '@civicrm'
+
+  Drupal\civicrm_entity\Api\Api4EntityClient: '@civicrm_entity.api4_client'
+
+  civicrm_entity.gateway:
+    class: Drupal\civicrm_entity\Api\CiviEntityApiGateway
+    autowire: true
+    arguments:
+      $logger: '@logger.channel.civicrm_entity'
+      $cache: '@cache.default'
+
+  Drupal\civicrm_entity\Api\CiviEntityApiGatewayInterface: '@civicrm_entity.gateway'
+
+  civicrm_entity.config_rewriter:
+    class: Drupal\civicrm_entity\Api\CiviEntityConfigRewriter
+    autowire: true
+
+  Drupal\civicrm_entity\Api\CiviEntityConfigRewriter: '@civicrm_entity.config_rewriter'
+
+  civicrm_entity.config_snapshot_manager:
+    class: Drupal\civicrm_entity\Api\CiviEntityConfigSnapshotManager
+    arguments:
+      $activeStorage: '@config.storage'
+      $snapshotStorage: '@config.storage.snapshot'
+      $uuid: '@uuid'
+      $configImporterFactory: '@Drupal\Core\Config\ConfigImporterFactory'
+
+  Drupal\civicrm_entity\Api\CiviEntityConfigSnapshotManagerInterface: '@civicrm_entity.config_snapshot_manager'
+
+  civicrm_entity.config_snapshot_subscriber:
+    class: Drupal\civicrm_entity\EventSubscriber\CiviEntityConfigSnapshotSubscriber
+    arguments:
+      $snapshotStorage: '@config.storage.snapshot'
+
+  civicrm_entity.audit:
+    class: Drupal\civicrm_entity\Api\CiviEntityAudit
+    autowire: true
+    arguments:
+      # Optional: Views data tells the audit which View handlers name a field
+      # of the entity and which are pseudo-columns. Without Views installed the
+      # audit falls back to checking handler names.
+      $viewsData: '@?views.views_data'
+
+  Drupal\civicrm_entity\Api\CiviEntityAudit: '@civicrm_entity.audit'
+
+  civicrm_entity.entity_type_installer:
+    class: Drupal\civicrm_entity\Update\CiviEntityTypeInstaller
+    autowire: true
+    arguments:
+      $lock: '@lock'
+      $keyValueFactory: '@keyvalue'
+
+  Drupal\civicrm_entity\Update\CiviEntityTypeInstaller: '@civicrm_entity.entity_type_installer'
+
+  civicrm_entity.parity:
+    class: Drupal\civicrm_entity\Api\CiviEntityParity
+    autowire: true
+
+  Drupal\civicrm_entity\Api\CiviEntityParity: '@civicrm_entity.parity'
+
+  civicrm_entity.api4_validation_probe:
+    class: Drupal\civicrm_entity\Validation\Api4ValidationProbe
+    autowire: true
+
+  Drupal\civicrm_entity\Validation\Api4ValidationProbe: '@civicrm_entity.api4_validation_probe'
+
+  civicrm_entity.validator:
+    class: Drupal\civicrm_entity\Validation\CiviEntityValidator
+    autowire: true
+
+  Drupal\civicrm_entity\Validation\CiviEntityValidatorInterface: '@civicrm_entity.validator'
+
   civicrm_entity.field_definition_provider:
     class: Drupal\civicrm_entity\Entity\FieldDefinitionProvider
+    autowire: true
 
   entity.query.civicrm_entity:
     class: '\Drupal\civicrm_entity\Entity\Query\CiviCRM\QueryFactory'
     autowire: true
+    arguments:
+      $cache: '@cache.civicrm_entity'
     tags:
       - { name: backend_overridable }
 
@@ -35,6 +286,14 @@ services:
     class: Drupal\civicrm_entity\Hook\QueryHooks
     autowire: true
 
+  Drupal\civicrm_entity\Hook\RequirementsHooks:
+    class: Drupal\civicrm_entity\Hook\RequirementsHooks
+    autowire: true
+
   Drupal\civicrm_entity\Hook\ThemeHooks:
     class: Drupal\civicrm_entity\Hook\ThemeHooks
+    autowire: true
+
+  Drupal\civicrm_entity\Hook\CacheHooks:
+    class: Drupal\civicrm_entity\Hook\CacheHooks
     autowire: true

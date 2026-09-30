@@ -6,12 +6,14 @@ namespace Drupal\Tests\civicrm_entity\FunctionalJavascript;
 
 use Drupal\Core\Url;
 use Drupal\filter\Entity\FilterFormat;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the settings form for the module.
- *
- * @group civicrm_entity
  */
+#[Group('civicrm_entity')]
+#[RunTestsInSeparateProcesses]
 final class CivicrmEntitySettingsFormTest extends CivicrmEntityTestBase {
 
   /**

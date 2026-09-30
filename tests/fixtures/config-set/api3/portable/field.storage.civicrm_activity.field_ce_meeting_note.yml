@@ -1,0 +1,21 @@
+uuid: 0728e16f-6fba-48a5-98c2-393a1d8ef63c
+langcode: en
+status: true
+dependencies:
+  module:
+    - civicrm_entity
+id: civicrm_activity.field_ce_meeting_note
+field_name: field_ce_meeting_note
+entity_type: civicrm_activity
+type: string
+settings:
+  max_length: 255
+  case_sensitive: false
+  is_ascii: false
+module: core
+locked: false
+cardinality: 1
+translatable: true
+indexes: {  }
+persist_with_no_fields: false
+custom_storage: false

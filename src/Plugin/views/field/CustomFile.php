@@ -49,6 +49,14 @@ class CustomFile extends FieldPluginBase {
 
   /**
    * {@inheritdoc}
+   *
+   * No native return type. FieldHandlerInterface promises
+   * `string|MarkupInterface`, which cannot express the NULL this returns for a
+   * row with no file, and widening it in a child is not allowed. The annotation
+   * records what is actually returned.
+   *
+   * @return string|null
+   *   The file URL, or NULL when the row has no file.
    */
   public function render(ResultRow $values) {
     $value = $this->getValue($values);

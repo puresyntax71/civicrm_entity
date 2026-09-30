@@ -48,7 +48,7 @@ class EntityReverseLocation extends EntityReverse {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     return new static(
       $configuration,
       $plugin_id,
@@ -95,7 +95,7 @@ class EntityReverseLocation extends EntityReverse {
   /**
    * {@inheritdoc}
    */
-  protected function defineOptions() {
+  protected function defineOptions(): array {
     $options = parent::defineOptions();
     $options['location_type'] = ['default' => 0];
     $options['is_billing'] = ['default' => FALSE, 'bool' => TRUE];

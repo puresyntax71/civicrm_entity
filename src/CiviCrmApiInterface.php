@@ -52,12 +52,14 @@ interface CiviCrmApiInterface {
    * @param string $entity
    *   The entity name.
    * @param string $action
-   *   The action.
+   *   The action whose field specification to return: 'create' or 'update'
+   *   for the write specification base fields are built from, or an empty
+   *   string (the default) for the read specification.
    *
    * @return array
-   *   The array of field information.
+   *   The array of field information, keyed by CiviCRM Entity field name.
    */
-  public function getFields($entity, $action = 'create');
+  public function getFields($entity, $action = '');
 
   /**
    * Get options for the CiviCRM entity field.
@@ -106,8 +108,8 @@ interface CiviCrmApiInterface {
    * @param array $params
    *   Optional additional parameters.
    *
-   * @return array
-   *   The array of values.
+   * @return mixed
+   *   The field value. API3 getvalue returns a single value, not an array.
    */
   public function getValue($entity, array $params = []);
 
@@ -122,8 +124,9 @@ interface CiviCrmApiInterface {
    * @param string $field_name
    *   The field name e.g. custom_*.
    *
-   * @return array
-   *   Array of field metadata.
+   * @return array|false
+   *   Array of field metadata, or FALSE when the name is not a custom field or
+   *   the field cannot be resolved.
    */
   public function getCustomFieldMetadata($field_name);
 

@@ -1,0 +1,52 @@
+uuid: 6c1ccec2-70f0-41e4-ba5b-10003537011f
+langcode: en
+status: true
+dependencies:
+  module:
+    - civicrm_entity
+    - path
+id: civicrm_state_province.civicrm_state_province.default
+targetEntityType: civicrm_state_province
+bundle: civicrm_state_province
+mode: default
+content:
+  abbreviation:
+    type: string_textfield
+    weight: 1
+    region: content
+    settings:
+      size: 60
+      placeholder: ''
+    third_party_settings: {  }
+  country_id:
+    type: entity_reference_autocomplete
+    weight: 2
+    region: content
+    settings:
+      match_operator: CONTAINS
+      match_limit: 10
+      size: 60
+      placeholder: ''
+    third_party_settings: {  }
+  is_active:
+    type: boolean_checkbox
+    weight: 3
+    region: content
+    settings:
+      display_label: true
+    third_party_settings: {  }
+  name:
+    type: string_textfield
+    weight: 0
+    region: content
+    settings:
+      size: 60
+      placeholder: ''
+    third_party_settings: {  }
+  path:
+    type: path
+    weight: 4
+    region: content
+    settings: {  }
+    third_party_settings: {  }
+hidden: {  }

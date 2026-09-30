@@ -7,6 +7,7 @@ namespace Drupal\Tests\civicrm_entity\FunctionalJavascript;
 use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Core\Datetime\Entity\DateFormat;
 use Drupal\Core\Url;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Base class for CiviCRM Entity Views tests.
@@ -187,9 +188,8 @@ abstract class CivicrmEntityViewsTestBase extends CivicrmEntityTestBase {
    *
    * @param array $arguments
    *   The views arguments.
-   *
-   * @dataProvider dataArgumentValues
    */
+  #[DataProvider('dataArgumentValues')]
   public function testViewWithArguments(array $arguments) {
     $this->createNewView();
     $this->doSetupViewWithArguments();

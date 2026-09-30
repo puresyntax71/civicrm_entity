@@ -2,6 +2,7 @@
 
 namespace Drupal\civicrm_entity;
 
+use Drupal\Core\Entity\Sql\TableMappingInterface;
 use Drupal\civicrm_entity\Entity\CivicrmEntity;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
@@ -13,7 +14,6 @@ use Drupal\Core\Entity\Sql\SqlContentEntityStorageSchema;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Language\LanguageInterface;
-use Drupal\Core\Utility\Error;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItem;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 use Drupal\field\FieldStorageConfigInterface;
@@ -32,7 +32,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * The CiviCRM API.
    *
-   * @var \Drupal\civicrm_entity\CiviCrmApi
+   * @var \Drupal\civicrm_entity\CiviCrmApiInterface
    */
   protected $civicrmApi;
 
@@ -60,12 +60,13 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * {@inheritdoc}
    */
-  public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type) {
+  public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type): static {
     $instance = parent::createInstance($container, $entity_type);
     $instance->setLogger($container->get('logger.channel.civicrm_entity'));
     $instance->civicrmApi = $container->get('civicrm_entity.api');
     $instance->configFactory = $container->get('config.factory');
     $instance->filterFormatRepository = $container->get(FilterFormatRepositoryInterface::class);
+    $instance->cacheBackend = $container->get('cache.civicrm_entity');
     return $instance;
   }
 
@@ -141,7 +142,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * {@inheritdoc}
    */
-  protected function doSave($id, EntityInterface $entity) {
+  protected function doSave($id, EntityInterface $entity): bool|int {
     /** @var \Drupal\civicrm_entity\Entity\CivicrmEntity $entity */
     $return = $entity->isNew() ? SAVED_NEW : SAVED_UPDATED;
 
@@ -167,67 +168,105 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    *
    * @throws \Drupal\Core\Entity\Sql\SqlContentEntityStorageException
    */
-  protected function doLoadMultiple(?array $ids = NULL) {
-    $entities = [];
+  protected function doLoadMultiple(?array $ids = NULL): array {
+    // loadMultiple(NULL) means every entity. Resolve the IDs and fall through
+    // so that cached entities are reused the same way as for a keyed load.
     if ($ids === NULL) {
-      $civicrm_entity = $this->getCiviCrmApi()->get($this->entityType->get('civicrm_entity'));
-      $civicrm_entity = reset($civicrm_entity);
-      $entity = $this->prepareLoadedEntity($civicrm_entity);
-      $entities[$entity->id()] = $entity;
+      $civicrm_entity_name = $this->entityType->get('civicrm_entity');
+      try {
+        $all = $this->getCiviCrmApi()->get($civicrm_entity_name, [
+          'return' => ['id'],
+          'options' => ['limit' => 0],
+        ]);
+      }
+      catch (\Throwable $exception) {
+        throw new EntityStorageException("Unable to enumerate $civicrm_entity_name entities from CiviCRM.", 0, $exception);
+      }
+      $ids = array_keys($all);
     }
 
-    // Get all the fields.
-    $fields = $this->getCiviCrmApi()->getFields($this->entityType->get('civicrm_entity'));
-
     $ids = $this->cleanIds($ids);
+    if (empty($ids)) {
+      return [];
+    }
 
+    $entities = $this->getFromPersistentCache($ids);
     if (!empty($ids)) {
-      $options = [
-        'id' => ['IN' => $ids],
-        'return' => array_keys($fields),
-        'options' => ['limit' => 0],
-      ];
-
-      if ($this->entityType->get('civicrm_entity') === 'participant') {
-        unset($options['return']);
-      }
-
-      try {
-        $civicrm_entities = $this->getCiviCrmApi()->get($this->entityType->get('civicrm_entity'), $options);
-
-        foreach ($civicrm_entities as $civicrm_entity) {
-          if ($this->entityType->get('civicrm_entity') === 'participant') {
-            // Massage the values.
-            $temporary = [];
-            foreach ($civicrm_entity as $key => $value) {
-              if (strpos($key, 'participant_') === 0) {
-                $temporary[str_replace('participant_', '', $key)] = $value;
-              }
-              else {
-                $temporary[$key] = $value;
-              }
-            }
-
-            $civicrm_entity = $temporary;
-          }
-
-          $massaged_civicrm_entity = [];
-          foreach ($fields as $name => $field) {
-            if (isset($civicrm_entity[$name])) {
-              $massaged_civicrm_entity[$field['name']] = $civicrm_entity[$name];
-            }
-          }
-
-          $entity = $this->prepareLoadedEntity($civicrm_entity + $massaged_civicrm_entity);
-          $entities[$entity->id()] = $entity;
-        }
-      }
-      catch (\Exception $e) {
-        Error::logException($this->logger, $e);
-      }
+      $fetched = $this->loadFromCivicrm($ids);
+      $this->setPersistentCache($fetched);
+      $entities += $fetched;
     }
 
     return $entities;
+  }
+
+  /**
+   * Fetches entities from CiviCRM by ID.
+   *
+   * @return \Drupal\civicrm_entity\Entity\CivicrmEntity[]
+   *   The entities, keyed by ID.
+   *
+   * @throws \Drupal\Core\Entity\EntityStorageException
+   */
+  protected function loadFromCivicrm(array $ids): array {
+    $civicrm_entity_name = $this->entityType->get('civicrm_entity');
+
+    // An entity whose provider is disabled, or which the backend cannot
+    // describe, yields no metadata; read it unrestricted rather than fail.
+    try {
+      $fields = $this->getCiviCrmApi()->getFields($civicrm_entity_name);
+    }
+    catch (\Throwable $exception) {
+      throw new EntityStorageException("Unable to retrieve fields for $civicrm_entity_name entities from CiviCRM.", 0, $exception);
+    }
+    $fields = is_array($fields) ? $fields : [];
+
+    $options = [
+      'id' => ['IN' => $ids],
+      'options' => ['limit' => 0],
+    ];
+    // The participant API rejects an explicit return list.
+    if ($fields && $civicrm_entity_name !== 'participant') {
+      $options['return'] = array_keys($fields);
+    }
+
+    try {
+      $records = $this->getCiviCrmApi()->get($civicrm_entity_name, $options);
+    }
+    catch (\Throwable $exception) {
+      throw new EntityStorageException("Unable to retrieve $civicrm_entity_name entities from CiviCRM.", 0, $exception);
+    }
+
+    $entities = [];
+    foreach ($records as $record) {
+      if ($civicrm_entity_name === 'participant') {
+        $record = $this->stripParticipantPrefixes($record);
+      }
+
+      $aliased = [];
+      foreach ($fields as $name => $field) {
+        if (isset($record[$name])) {
+          $aliased[$field['name']] = $record[$name];
+        }
+      }
+
+      $entity = $this->prepareLoadedEntity($record + $aliased);
+      $entities[$entity->id()] = $entity;
+    }
+
+    return $entities;
+  }
+
+  /**
+   * Drops the participant_ prefix the participant API adds to its own fields.
+   */
+  private function stripParticipantPrefixes(array $record): array {
+    $values = [];
+    foreach ($record as $key => $value) {
+      $values[str_starts_with($key, 'participant_') ? substr($key, strlen('participant_')) : $key] = $value;
+    }
+
+    return $values;
   }
 
   /**
@@ -266,7 +305,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * {@inheritdoc}
    */
-  protected function getQueryServiceName() {
+  protected function getQueryServiceName(): string {
     return 'entity.query.civicrm_entity';
   }
 
@@ -275,7 +314,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    *
    * @throws \Drupal\Core\Entity\Sql\SqlContentEntityStorageException
    */
-  public function countFieldData($storage_definition, $as_bool = FALSE) {
+  public function countFieldData($storage_definition, $as_bool = FALSE): bool|int {
     // The table mapping contains stale data during a request when a field
     // storage definition is added, so bypass the internal storage definitions
     // and fetch the table mapping using the passed in storage definition.
@@ -322,7 +361,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * {@inheritdoc}
    */
-  public function hasData() {
+  public function hasData(): bool {
     if (($component = $this->entityType->get('component')) !== NULL) {
       $components = $this->getCiviCrmApi()->getValue('Setting', ['name' => 'enable_components']);
       return !in_array($component, $components) ? FALSE :
@@ -506,7 +545,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * {@inheritdoc}
    */
-  public function getTableMapping(?array $storage_definitions = NULL) {
+  public function getTableMapping(?array $storage_definitions = NULL): TableMappingInterface {
     $table_mapping = $this->tableMapping;
 
     if ($table_mapping) {
@@ -613,7 +652,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * {@inheritdoc}
    */
-  public function requiresEntityStorageSchemaChanges(EntityTypeInterface $entity_type, EntityTypeInterface $original) {
+  public function requiresEntityStorageSchemaChanges(EntityTypeInterface $entity_type, EntityTypeInterface $original): bool {
     // The entity base table is managed by CiviCRM.
     return FALSE;
   }
@@ -621,7 +660,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * {@inheritdoc}
    */
-  public function requiresEntityDataMigration(EntityTypeInterface $entity_type, EntityTypeInterface $original) {
+  public function requiresEntityDataMigration(EntityTypeInterface $entity_type, EntityTypeInterface $original): bool {
     // The entity base table is managed by CiviCRM.
     return FALSE;
   }
@@ -844,9 +883,9 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
       'entity_id' => $entityId,
       'entity_table' => $entityTable,
     ];
-    $api_results = civicrm_api3('EntityTag', 'get', $api_params);
-    if (!empty($api_results['values'])) {
-      foreach ($api_results['values'] as $delta => $result) {
+    $api_results = $this->getCiviCrmApi()->get('EntityTag', $api_params);
+    if ($api_results) {
+      foreach ($api_results as $result) {
         if ($result['entity_id'] == $entityId) {
           return $result['id'];
         }

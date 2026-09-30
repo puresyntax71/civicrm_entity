@@ -6,12 +6,13 @@ use Drupal\civicrm_entity\Entity\CivicrmEntity;
 use Drupal\Core\Language\Language;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests the storage.
- *
- * @group civicrim_entity
  */
+#[Group('civicrm_entity')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 class CivicrmFieldConfigTest extends CivicrmEntityTestBase {
 
   /**

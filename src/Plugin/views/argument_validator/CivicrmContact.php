@@ -47,7 +47,7 @@ class CivicrmContact extends Entity {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     return new static(
       $configuration,
       $plugin_id,
@@ -62,7 +62,7 @@ class CivicrmContact extends Entity {
   /**
    * {@inheritdoc}
    */
-  protected function defineOptions() {
+  protected function defineOptions(): array {
     $options = parent::defineOptions();
 
     $options['contact_type'] = ['default' => []];
@@ -101,7 +101,7 @@ class CivicrmContact extends Entity {
   /**
    * {@inheritdoc}
    */
-  protected function validateEntity(EntityInterface $entity) {
+  protected function validateEntity(EntityInterface $entity): bool {
     /** @var \Drupal\civicrm_entity\Entity\CivicrmEntity $entity */
     $valid = TRUE;
 

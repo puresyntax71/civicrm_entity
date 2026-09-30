@@ -1,0 +1,431 @@
+filter_format: plain_text
+api_backend: api4_native
+enabled_entity_types:
+  civicrm_action_schedule: civicrm_action_schedule
+  civicrm_activity: civicrm_activity
+  civicrm_address: civicrm_address
+  civicrm_campaign: civicrm_campaign
+  civicrm_case: civicrm_case
+  civicrm_case_type: civicrm_case_type
+  civicrm_contact: civicrm_contact
+  civicrm_contribution: civicrm_contribution
+  civicrm_contribution_page: civicrm_contribution_page
+  civicrm_contribution_recur: civicrm_contribution_recur
+  civicrm_contribution_soft: civicrm_contribution_soft
+  civicrm_country: civicrm_country
+  civicrm_custom_field: civicrm_custom_field
+  civicrm_custom_group: civicrm_custom_group
+  civicrm_email: civicrm_email
+  civicrm_entity_financial_trxn: civicrm_entity_financial_trxn
+  civicrm_entity_tag: civicrm_entity_tag
+  civicrm_event: civicrm_event
+  civicrm_financial_account: civicrm_financial_account
+  civicrm_financial_trxn: civicrm_financial_trxn
+  civicrm_financial_type: civicrm_financial_type
+  civicrm_grant: civicrm_grant
+  civicrm_group: civicrm_group
+  civicrm_group_contact: civicrm_group_contact
+  civicrm_im: civicrm_im
+  civicrm_line_item: civicrm_line_item
+  civicrm_loc_block: civicrm_loc_block
+  civicrm_mailing: civicrm_mailing
+  civicrm_mailing_job: civicrm_mailing_job
+  civicrm_membership: civicrm_membership
+  civicrm_membership_payment: civicrm_membership_payment
+  civicrm_membership_type: civicrm_membership_type
+  civicrm_note: civicrm_note
+  civicrm_option_value: civicrm_option_value
+  civicrm_participant: civicrm_participant
+  civicrm_participant_payment: civicrm_participant_payment
+  civicrm_participant_status_type: civicrm_participant_status_type
+  civicrm_payment_processor: civicrm_payment_processor
+  civicrm_payment_processor_type: civicrm_payment_processor_type
+  civicrm_pcp: civicrm_pcp
+  civicrm_phone: civicrm_phone
+  civicrm_pledge: civicrm_pledge
+  civicrm_pledge_payment: civicrm_pledge_payment
+  civicrm_price_field: civicrm_price_field
+  civicrm_price_field_value: civicrm_price_field_value
+  civicrm_price_set: civicrm_price_set
+  civicrm_recurring_entity: civicrm_recurring_entity
+  civicrm_relationship: civicrm_relationship
+  civicrm_relationship_type: civicrm_relationship_type
+  civicrm_state_province: civicrm_state_province
+  civicrm_survey: civicrm_survey
+  civicrm_tag: civicrm_tag
+  civicrm_website: civicrm_website
+disable_hooks: false
+enable_links_per_type:
+  civicrm_action_schedule:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_activity:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_address:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_campaign:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_case:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_case_type:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_contact:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_contribution:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_contribution_page:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_contribution_recur:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_contribution_soft:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_country:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_custom_field:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_custom_group:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_email:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_entity_financial_trxn:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_entity_tag:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_event:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_financial_account:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_financial_trxn:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_financial_type:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_grant:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_group:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_group_contact:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_im:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_line_item:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_loc_block:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_mailing:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_mailing_job:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_membership:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_membership_payment:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_membership_type:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_note:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_option_value:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_participant:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_participant_payment:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_participant_status_type:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_payment_processor:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_payment_processor_type:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_pcp:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_phone:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_pledge:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_pledge_payment:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_price_field:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_price_field_value:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_price_set:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_recurring_entity:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_relationship:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_relationship_type:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_state_province:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_survey:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_tag:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+  civicrm_website:
+    values:
+      view: view
+      add: add
+      edit: edit
+      delete: delete
+disable_links: false
+disable_hooks_per_type:
+  civicrm_action_schedule: 1
+  civicrm_activity: 1
+  civicrm_address: 1
+  civicrm_campaign: 1
+  civicrm_case: 1
+  civicrm_case_type: 1
+  civicrm_contact: 1
+  civicrm_contribution: 1
+  civicrm_contribution_recur: 1
+  civicrm_contribution_page: 1
+  civicrm_country: 1
+  civicrm_email: 1
+  civicrm_entity_tag: 1
+  civicrm_entity_financial_trxn: 1
+  civicrm_financial_account: 1
+  civicrm_financial_trxn: 1
+  civicrm_financial_type: 1
+  civicrm_event: 1
+  civicrm_group: 1
+  civicrm_group_contact: 1
+  civicrm_grant: 1
+  civicrm_im: 1
+  civicrm_line_item: 1
+  civicrm_loc_block: 1
+  civicrm_membership: 1
+  civicrm_membership_payment: 1
+  civicrm_membership_type: 1
+  civicrm_note: 1
+  civicrm_participant: 1
+  civicrm_participant_status_type: 1
+  civicrm_participant_payment: 1
+  civicrm_payment_processor: 1
+  civicrm_payment_processor_type: 1
+  civicrm_phone: 1
+  civicrm_pledge: 1
+  civicrm_pledge_payment: 1
+  civicrm_price_set: 1
+  civicrm_price_field: 1
+  civicrm_price_field_value: 1
+  civicrm_recurring_entity: 1
+  civicrm_relationship: 1
+  civicrm_relationship_type: 1
+  civicrm_survey: 1
+  civicrm_state_province: 1
+  civicrm_tag: 1
+  civicrm_custom_field: 1
+  civicrm_custom_group: 1
+  civicrm_website: 1
+  civicrm_mailing: 1
+  civicrm_mailing_job: 1
+  civicrm_option_value: 1
+  civicrm_contribution_soft: 1
+  civicrm_pcp: 1

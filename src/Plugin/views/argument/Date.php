@@ -28,14 +28,14 @@ class Date extends BaseDate {
   /**
    * {@inheritdoc}
    */
-  public function getDateFormat($format) {
+  public function getDateFormat($format): string {
     return $this->query->getDateFormat($this->getDateField(), $format);
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getDateField() {
+  public function getDateField(): string {
     return $this->query->getDateField("$this->tableAlias.$this->realField", TRUE, FALSE);
   }
 

@@ -2,12 +2,13 @@
 
 namespace Drupal\civicrm_entity\Hook;
 
-use Drupal\civicrm_entity\CiviCrmApiInterface;
 use Drupal\civicrm_entity\CivicrmEntityAccessHandler;
 use Drupal\civicrm_entity\CivicrmEntityListBuilder;
 use Drupal\civicrm_entity\CiviCrmEntityViewBuilder;
 use Drupal\civicrm_entity\CivicrmEntityViewsData;
 use Drupal\civicrm_entity\CiviEntityStorage;
+use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
+use Drupal\civicrm_entity\Api\CiviEntityFieldMapper;
 use Drupal\civicrm_entity\Entity\CivicrmEntity;
 use Drupal\civicrm_entity\Entity\Sql\CivicrmEntityStorageSchema;
 use Drupal\civicrm_entity\Form\CivicrmEntityForm;
@@ -35,11 +36,12 @@ class EntityHooks implements LoggerAwareInterface {
    * Constructor for EntityHooks.
    */
   public function __construct(
-    protected CiviCrmApiInterface $civicrmApi,
     protected EntityTypeManagerInterface $entityTypeManager,
     protected EntityLastInstalledSchemaRepositoryInterface $entityLastInstalledSchemaRepository,
     protected EntityFieldManagerInterface $entityFieldManager,
     protected ModuleHandlerInterface $moduleHandler,
+    protected ?CiviEntityCapabilityRegistryInterface $capabilityRegistry = NULL,
+    protected ?CiviEntityFieldMapper $fieldMapper = NULL,
   ) {
   }
 
@@ -77,7 +79,7 @@ class EntityHooks implements LoggerAwareInterface {
         // @todo add label_count
         'entity_keys' => [
           'id' => 'id',
-          'label' => $civicrm_entity_info['label property'],
+          'label' => $this->labelKey($civicrm_entity_name, $civicrm_entity_info['label property']),
         ],
         'base_table' => $civicrm_entity_info['base table'] ?? $entity_type_id,
         'admin_permission' => 'administer civicrm entity',
@@ -156,17 +158,56 @@ class EntityHooks implements LoggerAwareInterface {
   }
 
   /**
+   * The entity label key as the active backend mode spells it.
+   *
+   * `api4_native` presents API4's field names, and one label key changes
+   * spelling with them: Contribution's `contribution_source` is `source`.
+   * Left as the API3 spelling, the entity type's label key named a field that
+   * no longer existed, and ContentEntityBase::label() fatalled on the missing
+   * definition whenever a contribution's label was rendered -- every Views
+   * field or display that referenced one (upgrade-test finding F-UT29).
+   */
+  protected function labelKey(string $civicrm_entity_name, string $label_property): string {
+    if ($this->capabilityRegistry === NULL || $this->fieldMapper === NULL || !$this->capabilityRegistry->isApi4Native()) {
+      return $label_property;
+    }
+    $renames = $this->fieldMapper->getLegacyRenames($civicrm_entity_name, [$label_property]);
+    return $renames[$label_property] ?? $label_property;
+  }
+
+  /**
    * Implements hook_rebuild().
    *
-   * This resets the field storage and entity type definitions for
-   * civicrm_entity according to the active definitions to avoid mismatches
-   * since the definitions are not necessary to be updated.
+   * Resets the field storage and entity type definitions for civicrm_entity to
+   * the active ones. CiviCRM is the authority on these entities' shape and it
+   * can change underneath the site, so a mismatch here is normal rather than a
+   * pending update, and re-syncing on rebuild is what keeps the entity update
+   * manager from reporting one on every cache clear.
+   *
+   * Only for types Drupal has already installed. Writing a last-installed
+   * definition for a type that has none *is* the installation, by the back
+   * door: it records the definition without the entity type's own install
+   * path -- no hook_entity_type_insert, no storage handler notified, no schema
+   * created for anything that needs one. Drush rebuilds caches before it runs
+   * post-updates, so an unconditional loop here reached every uninstalled type
+   * first and left civicrm_entity_post_update_5000_install_entity_types() with
+   * nothing to do on the run that was meant to do it, and left
+   * CiviEntityAudit::getFieldTypeDrift() -- which compares last-installed
+   * against active -- unable to report drift at all, because any `drush cr`
+   * had already overwritten the record it measures against.
+   *
+   * @see civicrm_entity_post_update_5000_install_entity_types()
+   * @see \Drupal\Core\Entity\EntityDefinitionUpdateManager::installEntityType()
    */
   #[Hook('rebuild')]
   public function rebuild(): void {
     $supported_entities = SupportedEntities::getInfo();
 
     foreach (array_keys($supported_entities) as $entity_type_id) {
+      if ($this->entityLastInstalledSchemaRepository->getLastInstalledDefinition($entity_type_id) === NULL) {
+        continue;
+      }
+
       // Reset field storage definitions.
       $field_storage_definitions = $this->entityFieldManager->getFieldStorageDefinitions($entity_type_id);
       $this->entityLastInstalledSchemaRepository->setLastInstalledFieldStorageDefinitions($entity_type_id, $field_storage_definitions);

@@ -2,6 +2,7 @@
 
 namespace Drupal\civicrm_entity\Plugin\views\field;
 
+use Drupal\Component\Render\MarkupInterface;
 use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
 use Drupal\views\Plugin\views\query\Sql;
@@ -150,7 +151,7 @@ class CivicrmEntityDistance extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  public function render(ResultRow $values) {
+  public function render(ResultRow $values): string|MarkupInterface {
     $value = $this->getValue($values);
 
     if ($value !== NULL && $value !== '') {
@@ -169,7 +170,7 @@ class CivicrmEntityDistance extends FieldPluginBase {
   /**
    * {@inheritdoc}
    */
-  protected function defineOptions() {
+  protected function defineOptions(): array {
     $options = parent::defineOptions();
     // Empty = use proximity filter unit.
     $options['unit'] = ['default' => ''];

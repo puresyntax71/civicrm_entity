@@ -4,14 +4,116 @@ namespace Drupal\Tests\civicrm_entity\Kernel;
 
 use Drupal\civicrm_entity\CiviCrmApiInterface;
 use Drupal\civicrm_entity\Entity\CivicrmEntity;
+use Drupal\Core\Entity\EntityStorageException;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests the storage.
- *
- * @group civicrm_entity
  */
+#[Group('civicrm_entity')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 class CivicrmStorageGetTest extends CivicrmEntityTestBase {
+
+  /**
+   * The CiviCRM API failure configured for a test.
+   *
+   * @var \Throwable|null
+   */
+  private ?\Throwable $storageFailure = NULL;
+
+  /**
+   * Configures failures for storage error tests.
+   *
+   * @param \Prophecy\Prophecy\ObjectProphecy $civicrm_api_mock
+   *   The CiviCRM API mock.
+   */
+  protected function configureCiviCrmApiMock($civicrm_api_mock): void {
+    $failure = $this->storageFailure();
+    switch ($this->name()) {
+      case 'testLoadMultipleThrowsForIdEnumerationFailure':
+        // @phpstan-ignore-next-line
+        $civicrm_api_mock->get('event', [
+          'return' => ['id'],
+          'options' => ['limit' => 0],
+        ])->willThrow($failure);
+        break;
+
+      case 'testLoadMultipleThrowsForFieldMetadataFailure':
+        // @phpstan-ignore-next-line
+        $civicrm_api_mock->getFields('event')->willThrow($failure);
+        break;
+
+      case 'testLoadMultipleThrowsForRecordFailure':
+        // @phpstan-ignore-next-line
+        $civicrm_api_mock->get('event', [
+          'id' => [
+            'IN' => [1],
+          ],
+          'return' => array_keys($this->sampleEventsGetFields()),
+          'options' => ['limit' => 0],
+        ])->willThrow($failure);
+        break;
+    }
+  }
+
+  /**
+   * Tests that an empty response represents no entities.
+   */
+  public function testLoadMultipleReturnsEmptyArrayForEmptyResponse(): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage('civicrm_event');
+
+    $this->assertSame([], $storage->loadMultiple());
+  }
+
+  /**
+   * Tests that ID enumeration failures are exposed.
+   */
+  public function testLoadMultipleThrowsForIdEnumerationFailure(): void {
+    $this->assertStorageFailure('civicrm_event', NULL);
+  }
+
+  /**
+   * Tests that field metadata failures are exposed.
+   */
+  public function testLoadMultipleThrowsForFieldMetadataFailure(): void {
+    $this->assertStorageFailure('civicrm_event', [1]);
+  }
+
+  /**
+   * Tests that record failures are exposed.
+   */
+  public function testLoadMultipleThrowsForRecordFailure(): void {
+    $this->assertStorageFailure('civicrm_event', [1]);
+  }
+
+  /**
+   * Asserts that a storage load retains the configured API failure.
+   *
+   * @param string $entity_type_id
+   *   The Drupal entity type ID.
+   * @param array|null $ids
+   *   The IDs to load, or NULL to enumerate all IDs.
+   */
+  private function assertStorageFailure(string $entity_type_id, ?array $ids): void {
+    $storage = $this->container->get('entity_type.manager')->getStorage($entity_type_id);
+
+    try {
+      $storage->loadMultiple($ids);
+      $this->fail('Expected the CiviCRM API failure to be exposed.');
+    }
+    catch (EntityStorageException $exception) {
+      $this->assertSame($this->storageFailure(), $exception->getPrevious());
+    }
+  }
+
+  /**
+   * Gets the failure shared by the mock setup and assertion.
+   */
+  private function storageFailure(): \Throwable {
+    return $this->storageFailure ??= new \Error('CiviCRM API unavailable.');
+  }
 
   /**
    * Tests getting a single entity.
@@ -83,11 +185,10 @@ class CivicrmStorageGetTest extends CivicrmEntityTestBase {
    * @param string $timezone
    *   The timezone.
    *
-   * @dataProvider datetimeTimezoneDataProvider
-   *
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
    */
+  #[DataProvider('datetimeTimezoneDataProvider')]
   public function testDatetimeTimezone(array $original_datetimes, array $expected_utc_datetime, $timezone) {
     date_default_timezone_set($timezone);
     $civicrm_api_mock = $this->prophesize(CiviCrmApiInterface::class);

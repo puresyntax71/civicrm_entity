@@ -36,7 +36,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
   /**
    * {@inheritdoc}
    */
-  public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type) {
+  public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type): static {
     return new static(
       $entity_type,
       $container->get('entity_type.manager')->getStorage($entity_type->id()),
@@ -51,7 +51,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
   /**
    * {@inheritdoc}
    */
-  public function getViewsData() {
+  public function getViewsData(): array {
     $data = [];
     $base_table = $this->entityType->getBaseTable() ?: $this->entityType->id();
     $base_field = $this->entityType->getKey('id');
@@ -202,7 +202,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
   /**
    * {@inheritdoc}
    */
-  public function getViewsTableForEntityType(EntityTypeInterface $entity_type) {
+  public function getViewsTableForEntityType(EntityTypeInterface $entity_type): string {
     // CiviCRM Entity tables are `civicrm_*`.
     return $entity_type->id();
   }
@@ -352,13 +352,45 @@ class CivicrmEntityViewsData extends EntityViewsData {
           'id' => 'civicrm_entity_civicrm_activity_contact_record',
         ];
 
-        $views_field[$base_table]['assignee_id']['filter'] = [
-          'id' => 'civicrm_entity_civicrm_activity_contact_record',
+        // These carried the keys 'assignee_id' and 'target_id' until
+        // 2026-08-30, which are base fields in no backend mode. That produced
+        // two Views entries holding a filter and nothing else -- no title, so
+        // the UI listed them blank -- under names nothing else in the module
+        // used. The base fields are assignee_contact_id and target_contact_id.
+        //
+        // Whether EntityViewsData has already described them depends on the
+        // mode. Both are serialized, and only `api4_native` passes `serialize`
+        // through to the field definition, so there they are unlimited
+        // cardinality with custom storage and allowsSharedTableStorage() is
+        // false -- EntityViewsData skips them and this is their whole entry.
+        // In every other mode they are ordinary single-cardinality entity
+        // references with a full set of handlers already built, and only the
+        // filter is replaced.
+        //
+        // Hence merge rather than assign: overwriting cost the field, sort and
+        // argument handlers in two of the three modes.
+        //
+        // @see docs/outstanding-punch-list.md B1
+        $contact_record_fields = [
+          'assignee_contact_id' => [
+            'title' => $this->t('Assignee Contact'),
+            'help' => $this->t('Filter activities by the contact they are assigned to.'),
+          ],
+          'target_contact_id' => [
+            'title' => $this->t('Target Contact'),
+            'help' => $this->t('Filter activities by the contact they are about.'),
+          ],
         ];
-
-        $views_field[$base_table]['target_id']['filter'] = [
-          'id' => 'civicrm_entity_civicrm_activity_contact_record',
-        ];
+        foreach ($contact_record_fields as $field_name => $defaults) {
+          $views_field[$base_table][$field_name] ??= [];
+          // Only fills what is absent; an existing title or handler stands.
+          $views_field[$base_table][$field_name] += $defaults;
+          // The filter is always this module's: the values are in
+          // civicrm_activity_contact, not in a column on civicrm_activity.
+          $views_field[$base_table][$field_name]['filter'] = [
+            'id' => 'civicrm_entity_civicrm_activity_contact_record',
+          ];
+        }
 
         $views_field[$base_table]['attachments'] = [
           'title' => $this->t('Attachments'),
@@ -405,12 +437,14 @@ class CivicrmEntityViewsData extends EntityViewsData {
           ],
         ];
 
+        // The generic reverse relationship would join on the activity column
+        // directly; 'contact' and 'activity' above go through
+        // civicrm_activity_contact, which is where the association actually
+        // lives. Only source_contact_id has a generic pair to remove:
+        // assignee_contact_id and target_contact_id are never mapped, so
+        // EntityViewsData built neither a relationship nor a reverse for them.
         unset(
-          $views_field['civicrm_contact']['reverse__civicrm_activity__assignee_id'],
-          $views_field['civicrm_contact']['reverse__civicrm_activity__target_id'],
           $views_field['civicrm_contact']['reverse__civicrm_activity__source_contact_id'],
-          $views_field[$base_table]['assignee_id']['relationship'],
-          $views_field[$base_table]['target_id']['relationship'],
           $views_field[$base_table]['source_contact_id']['relationship']
         );
 

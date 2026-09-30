@@ -2,6 +2,7 @@
 
 namespace Drupal\civicrm_entity\Entity;
 
+use Drupal\Core\Entity\EntityConstraintViolationListInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\civicrm_entity\Plugin\Field\ActivityEndDateFieldItemList;
 use Drupal\civicrm_entity\SupportedEntities;
@@ -26,6 +27,35 @@ use Symfony\Component\Validator\ConstraintViolation;
 class CivicrmEntity extends ContentEntityBase {
 
   /**
+   * {@inheritdoc}
+   *
+   * Several CiviCRM entity types have no natural label: the label key is `id`
+   * (price sets, price field values, location blocks) or a column that is
+   * often empty (a relationship's description, a line item's label). Core
+   * renders an entity's label wherever it links to the entity, and
+   * LinkGenerator escapes that title as a string, so a NULL label was a
+   * TypeError on every Views page and every view display that linked to one
+   * of those entities (upgrade-test finding F-UT9). An empty label falls back
+   * to the type's label and the id.
+   *
+   * @return string|\Drupal\Core\StringTranslation\TranslatableMarkup|null
+   *   The entity label.
+   */
+  public function label() {
+    try {
+      $label = parent::label();
+    }
+    catch (\Throwable) {
+      // The label key names a field this backend mode does not derive.
+      $label = NULL;
+    }
+    if ($label === NULL || $label === '') {
+      return trim(sprintf('%s %s', $this->getEntityType()->getSingularLabel(), $this->id() ?? ''));
+    }
+    return $label;
+  }
+
+  /**
    * Flag to denote if the entity is currently going through Drupal CRUD hooks.
    *
    * We need to trigger the Drupal CRUD hooks when entities are edited in Civi,
@@ -34,14 +64,16 @@ class CivicrmEntity extends ContentEntityBase {
    *
    * @var bool
    */
-  // @codingStandardsIgnoreStart
+  /**
+   * @codingStandardsIgnoreStart
+   */
   public $drupal_crud = FALSE;
   // @codingStandardsIgnoreEnd
 
   /**
    * {@inheritdoc}
    */
-  public function save() {
+  public function save(): int {
     // Set ::drupal_crud to indicate save is coming from Drupal.
     try {
       $this->drupal_crud = TRUE;
@@ -116,7 +148,7 @@ class CivicrmEntity extends ContentEntityBase {
   /**
    * {@inheritdoc}
    */
-  public static function baseFieldDefinitions(EntityTypeInterface $entity_type) {
+  public static function baseFieldDefinitions(EntityTypeInterface $entity_type): array {
     $fields = [];
     $civicrm_entity_info = SupportedEntities::getInfo()[$entity_type->id()];
     $civicrm_required_fields = !empty($civicrm_entity_info['required']) ? $civicrm_entity_info['required'] : [];
@@ -137,7 +169,10 @@ class CivicrmEntity extends ContentEntityBase {
         if (is_numeric($custom_field_id)) {
           if ($values = \Drupal::service('civicrm_entity.api')->getCustomFieldMetadata($name)) {
             $fields[$name]->setSetting('civicrm_entity_field_metadata', $values);
-            $fields[$name]->setRequired((bool)$civicrm_field['is_required']);
+            // Read from the CustomField record rather than the field metadata.
+            // API4 getFields spells the flag `required`, while the record
+            // supplies `is_required` consistently in every mode.
+            $fields[$name]->setRequired((bool) ($values['is_required'] ?? FALSE));
           }
         }
       }
@@ -175,19 +210,20 @@ class CivicrmEntity extends ContentEntityBase {
   /**
    * {@inheritdoc}
    */
-  public function validate() {
+  public function validate(): EntityConstraintViolationListInterface {
     $violations = parent::validate();
 
     $params = $this->civicrmApiNormalize();
 
-    $civicrm_api = \Drupal::getContainer()->get('civicrm_entity.api');
+    $validator = \Drupal::getContainer()->get('civicrm_entity.validator');
     $civicrm_entity_type = $this->getEntityType()->get('civicrm_entity');
-    $civicrm_violations = $civicrm_api->validate($civicrm_entity_type, $params);
-    if (!empty($civicrm_violations)) {
-      foreach (reset($civicrm_violations) as $civicrm_field => $civicrm_violation) {
+    $operation = $this->isNew() ? 'create' : 'update';
+    $civicrm_violations = $validator->validate($civicrm_entity_type, $operation, $params);
+    if ($civicrm_violations) {
+      foreach ($civicrm_violations as $civicrm_field => $civicrm_violation) {
         $definition = $this->getFieldDefinition($civicrm_field);
         // Use Drupal's translation system to safely format the message.
-        $field_label = $definition->getLabel();
+        $field_label = $definition ? $definition->getLabel() : $this->getEntityType()->getLabel();
         $message = $civicrm_violation['message'] ?? '';
         // Create a TranslatableMarkup object to safely handle the replacement.
         // phpcs:ignore Drupal.Semantics.FunctionT.NotLiteralString
@@ -199,8 +235,8 @@ class CivicrmEntity extends ContentEntityBase {
           $translated_message,
           [],
           '',
-          $civicrm_field,
-          $params[$civicrm_field] ?? NULL
+          $definition ? $civicrm_field : '',
+          $definition ? ($params[$civicrm_field] ?? NULL) : $params
         );
         $violations->add($violation);
       }
@@ -216,13 +252,7 @@ class CivicrmEntity extends ContentEntityBase {
     $params = [];
     /** @var \Drupal\Core\Field\FieldItemListInterface $items */
     foreach ($this->getFields() as $field_name => $items) {
-      $items->filterEmptyItems();
-
       if ($field_name == 'path' && (!$this->hasLinkTemplate('canonical') || !$this->hasLinkTemplate('edit-form'))) {
-        continue;
-      }
-
-      if ($items->isEmpty()) {
         continue;
       }
 
@@ -234,6 +264,27 @@ class CivicrmEntity extends ContentEntityBase {
       }
 
       if ($storage_definition->getType() == 'metatag_computed') {
+        continue;
+      }
+
+      $serializeType = $storage_definition->getSetting('civicrm_entity_serialize');
+      $associativeSerialization = $serializeType
+        && $storage_definition->getCardinality() === 1
+        && in_array((int) $serializeType, [
+          \CRM_Core_DAO::SERIALIZE_JSON,
+          \CRM_Core_DAO::SERIALIZE_PHP,
+          \CRM_Core_DAO::SERIALIZE_COMMA_KEY_VALUE,
+        ], TRUE);
+      if (!$associativeSerialization) {
+        $items->filterEmptyItems();
+      }
+      if ($items->isEmpty() && !$associativeSerialization) {
+        continue;
+      }
+      if ($items->isEmpty() && $items->getValue() === []) {
+        // An empty serialized field is an intentional clear, unlike an empty
+        // ordinary field which remains absent from the API request.
+        $params[$field_name] = NULL;
         continue;
       }
 
@@ -257,7 +308,18 @@ class CivicrmEntity extends ContentEntityBase {
       if ($storage_definition->getCardinality() === 1) {
         $list = reset($list);
       }
-      if (!empty($list)) {
+      if (is_string($list) && $serializeType) {
+        try {
+          // CRM_Utils_CommaKV turns an empty string into ['' => '']; CiviCRM
+          // itself serializes an empty map as that string, so retain the
+          // intended empty map rather than inventing a key on write.
+          $list = $list === '' ? [] : \CRM_Core_DAO::unSerializeField($list, (int) $serializeType);
+        }
+        catch (\Throwable) {
+          // Keep CiviCRM's scalar if an extension defines an unknown format.
+        }
+      }
+      if ($associativeSerialization || ($list !== NULL && $list !== '' && $list !== [])) {
         $params[$field_name] = $list;
       }
     }

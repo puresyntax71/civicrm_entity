@@ -1,4 +1,6 @@
 filter_format: ''
+api_backend: api4_native
+check_permissions: false
 enabled_entity_types: {  }
 disable_hooks: FALSE
 disable_links: FALSE

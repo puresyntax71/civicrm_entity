@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\civicrm_entity\Kernel\Handler;
 
+use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\civicrm_entity\Traits\CivicrmEntityTrait;
 use Drupal\Tests\views\Kernel\ViewsKernelTestBase;
@@ -41,7 +42,15 @@ abstract class KernelHandlerTestBase extends ViewsKernelTestBase {
     KernelTestBase::setUp();
     $this->setUpCivicrm();
 
-    $this->installSchema('system', ['sequences']);
+    // Pinned for the same reason as
+    // \Drupal\Tests\civicrm_entity\Kernel\CivicrmEntityTestBase::setUp():
+    // these Views handler tests assert the API3-compatible schema, and this
+    // is a separate base class, so it does not inherit that pin. Set before
+    // setUpFixtures(), which derives base fields.
+    $this->config('civicrm_entity.settings')
+      ->set('api_backend', CiviEntityCapabilityRegistryInterface::MODE_API3)
+      ->save();
+
     $this->setUpFixtures();
 
     if ($import_test_views) {

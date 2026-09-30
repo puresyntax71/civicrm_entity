@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "modes": ["auto", "api3", "api4_native"],
+  "read": {
+    "entities": ["civicrm_contact"],
+    "minimum_samples": 1
+  },
+  "write": {
+    "entities": ["civicrm_contact"]
+  },
+  "unsupported": []
+}

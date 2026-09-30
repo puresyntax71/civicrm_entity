@@ -47,6 +47,15 @@ class ActivityAttachments extends FieldPluginBase {
 
   /**
    * {@inheritdoc}
+   *
+   * No native return type. FieldHandlerInterface promises
+   * `string|MarkupInterface`, but Views field plugins routinely return a render
+   * array instead -- core's own EntityField does -- and this one returns an
+   * item list. Declaring the promised type would fatal on the first row with an
+   * attachment. The annotation records what is actually returned.
+   *
+   * @return array|null
+   *   A render array of attachment links, or NULL when there are none.
    */
   public function render(ResultRow $values) {
     $value = $this->getValue($values);

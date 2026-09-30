@@ -53,7 +53,7 @@ class CustomEntityField extends EntityField {
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition): static {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->civicrmApi = $container->get('civicrm_entity.api');
     return $instance;
@@ -81,7 +81,7 @@ class CustomEntityField extends EntityField {
   /**
    * {@inheritdoc}
    */
-  protected function defineOptions() {
+  protected function defineOptions(): array {
     $options = parent::defineOptions();
 
     unset($options['click_sort_column']);
@@ -148,7 +148,7 @@ class CustomEntityField extends EntityField {
   /**
    * {@inheritdoc}
    */
-  public function getItems(ResultRow $values) {
+  public function getItems(ResultRow $values): array {
     $display = [
       'type' => $this->options['type'],
       'settings' => $this->options['settings'],
@@ -194,7 +194,7 @@ class CustomEntityField extends EntityField {
   /**
    * {@inheritdoc}
    */
-  protected function prepareItemsByDelta(array $all_values) {
+  protected function prepareItemsByDelta(array $all_values): array {
     if ($this->limit_values) {
       $row = $this->view->result[$this->view->row_index];
 
@@ -252,7 +252,7 @@ class CustomEntityField extends EntityField {
         $processed_entity->{$this->definition['field_name']} = NULL;
       }
     }
-    catch (\CiviCRM_API3_Exception $e) {
+    catch (\Exception $e) {
       // Don't do anything.
     }
 

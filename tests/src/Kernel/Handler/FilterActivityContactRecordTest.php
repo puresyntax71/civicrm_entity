@@ -3,12 +3,21 @@
 namespace Drupal\Tests\civicrm_entity\Kernel\Handler;
 
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Test ActivityContactRecord.
  *
- * @group civicrm_entity
+ * The Views filters are keyed on the base-field names,
+ * assignee_contact_id and target_contact_id. The activity payloads below keep
+ * API3's assignee_id and target_id, which are what Activity.create accepts and
+ * are unrelated to the Views field names -- the two were conflated until
+ * 2026-08-30.
+ *
+ * @see docs/outstanding-punch-list.md B1
  */
+#[Group('civicrm_entity')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class FilterActivityContactRecordTest extends KernelHandlerTestBase {
 
   /**
@@ -33,14 +42,14 @@ final class FilterActivityContactRecordTest extends KernelHandlerTestBase {
 
     $view->setDisplay();
     $view->displayHandlers->get('default')->overrideOption('filters', [
-      'assignee_id' => [
-        'id' => 'assignee_id',
+      'assignee_contact_id' => [
+        'id' => 'assignee_contact_id',
         'table' => 'civicrm_activity',
-        'field' => 'assignee_id',
+        'field' => 'assignee_contact_id',
         'value' => ['value' => 4],
         'operator' => '=',
         'entity_type' => 'civicrm_activity',
-        'entity_field' => 'assignee_id',
+        'entity_field' => 'assignee_contact_id',
         'plugin_id' => 'civicrm_entity_civicrm_activity_contact_record',
       ],
     ]);
@@ -96,14 +105,14 @@ final class FilterActivityContactRecordTest extends KernelHandlerTestBase {
 
     $view->setDisplay();
     $view->displayHandlers->get('default')->overrideOption('filters', [
-      'target_id' => [
-        'id' => 'target_id',
+      'target_contact_id' => [
+        'id' => 'target_contact_id',
         'table' => 'civicrm_activity',
-        'field' => 'target_id',
+        'field' => 'target_contact_id',
         'value' => ['value' => 4],
         'operator' => '=',
         'entity_type' => 'civicrm_activity',
-        'entity_field' => 'target_id',
+        'entity_field' => 'target_contact_id',
         'plugin_id' => 'civicrm_entity_civicrm_activity_contact_record',
       ],
     ]);

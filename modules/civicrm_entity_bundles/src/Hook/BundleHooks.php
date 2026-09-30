@@ -64,10 +64,24 @@ class BundleHooks {
   /**
    * Implements hook_entity_base_field_info().
    *
-   * Adds the computed bundle field to CiviCRM entity types that have bundle
-   * support enabled. Injecting the field here (rather than in baseFieldDefinitions)
+   * Adds the bundle field to CiviCRM entity types that have bundle support
+   * enabled. Injecting the field here (rather than in baseFieldDefinitions)
    * ensures it is added after all other base fields, avoiding default-value
    * conflicts during entity initialization.
+   *
+   * The field is computed: BundleFieldItemList derives its value from the
+   * CiviCRM property named by `civicrm_bundle_property` (activity_type_id,
+   * event_type_id) and nothing stores it. setComputed(TRUE) is what tells
+   * Drupal so. Without it the definition is a shared-table column: it enters
+   * the field storage definitions, enabling this module runs core's field
+   * schema install and tries to add a `bundle` column to CiviCRM's own table
+   * (it only fails when CiviCRM lives in a separate database), and
+   * CivicrmEntityViewsData emits filter, sort and argument handlers that query
+   * a column that does not exist. `bundle` is therefore deliberately not a
+   * Views field or filter; Views filter on the type property instead.
+   *
+   * @see \Drupal\civicrm_entity_bundles\Plugin\Field\BundleFieldItemList
+   * @see docs/upgrade-test-d11-4x-to-5x.md, finding F-UT13
    */
   #[Hook('entity_base_field_info')]
   public function entityBaseFieldInfo(EntityTypeInterface $entity_type): array {

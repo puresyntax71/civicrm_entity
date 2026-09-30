@@ -7,6 +7,7 @@
 
 use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\Extension\ModuleWeight;
+use Drupal\civicrm_entity\Update\CiviEntityTypeInstaller;
 
 /**
  * Implements hook_install().
@@ -18,6 +19,14 @@ function civicrm_entity_install() {
     fn() => \Drupal::service(ModuleWeight::class)->set('civicrm_entity', 1),
     fn() => module_set_weight('civicrm_entity', 1),
   );
+}
+
+/**
+ * Implements hook_uninstall().
+ */
+function civicrm_entity_uninstall(): void {
+  \Drupal::keyValue('civicrm_entity.reviewed_schema')->delete('base_fields');
+  \Drupal::keyValue(CiviEntityTypeInstaller::ATTEMPT_MARKER_COLLECTION)->deleteAll();
 }
 
 /**
@@ -39,7 +48,7 @@ function civicrm_entity_update_8002() {
   $config = \Drupal::service('config.factory')->getEditable('civicrm_entity.settings');
   $enable_links_per_type = [];
 
-  foreach ($config->get('enabled_entity_types') as $entity_type) {
+  foreach ($config->get('enabled_entity_types') ?? [] as $entity_type) {
     $enable_links_per_type[$entity_type]['values'] = [
       'view' => 'view',
       'add' => 'add',
@@ -51,4 +60,40 @@ function civicrm_entity_update_8002() {
   $config
     ->set('enable_links_per_type', $enable_links_per_type)
     ->save();
+}
+
+/**
+ * Pins existing sites to the API3 compatibility backend.
+ *
+ * Every release before this one had no `api_backend` setting and ran API3, so a
+ * site that has never chosen a mode keeps that behaviour until an administrator
+ * reviews the compatibility table and opts into API4 routing. A value that is
+ * already set -- including `auto` chosen deliberately on a development
+ * snapshot -- is preserved.
+ *
+ * New installations no longer receive `api3`: config/install ships
+ * `api4_native`. A fresh site and an upgraded one deliberately start on
+ * different paths, because only the fresh one can take API4 base-field
+ * identity without invalidating configuration that already exists. There is
+ * deliberately no update hook moving an existing site onto the new default --
+ * that renames base fields underneath live displays, Views and custom code,
+ * which is an administrator's decision, made on the settings form.
+ *
+ * The compatibility audit that earlier drafts ran here moved to
+ * civicrm_entity_post_update_api4_upgrade_audit(): it bootstraps CiviCRM and
+ * reads every entity's metadata, and a CiviCRM that cannot boot ends the
+ * process, which must not happen inside a schema update.
+ */
+function civicrm_entity_update_11001() {
+  $config = \Drupal::service('config.factory')->getEditable('civicrm_entity.settings');
+  if ($config->get('api_backend') === NULL) {
+    $config->set('api_backend', 'api3')->save();
+  }
+
+  // Clear cached definitions without applying entity schema updates. CE's
+  // public IDs remain stable, while providers enabled after installation
+  // (notably CiviGrant) become visible to Drupal.
+  \Drupal::entityTypeManager()->clearCachedDefinitions();
+
+  return t('Configured CiviCRM Entity in API3 compatibility mode and refreshed entity definitions without changing public schema identifiers. Review the API compatibility table before opting into API4 routing.');
 }

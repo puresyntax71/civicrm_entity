@@ -77,14 +77,14 @@ class ContactId extends ArgumentDefaultPluginBase implements CacheableDependency
   /**
    * {@inheritdoc}
    */
-  public function getCacheMaxAge() {
+  public function getCacheMaxAge(): int {
     return Cache::PERMANENT;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getCacheContexts() {
+  public function getCacheContexts(): array {
     return ['user'];
   }
 

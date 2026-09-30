@@ -131,11 +131,27 @@ class UserCreate extends RulesActionBase implements ContainerFactoryPluginInterf
    */
   public function doExecute($contact_id, $is_active, $notify, $signin, $format) {
     $contact = $this->civicrmApi->getSingle('Contact', [
-      'return' => ['email', 'contact_type'],
+      'return' => ['contact_type'],
       'id' => $contact_id,
     ]);
+    if (empty($contact)) {
+      $this->logger->notice('No Drupal user created: CiviCRM contact %id was not found.', ['%id' => $contact_id]);
+      return;
+    }
 
-    if (empty($contact) || empty($contact['email'])) {
+    // The primary email is an Email record, not a Contact column. API3's
+    // Contact.get joined it in as `email`; API4's does not, and silently
+    // dropped the request, so this action did nothing in every API4-routed
+    // mode. Ask the Email entity, which every backend answers the same way.
+    $emails = $this->civicrmApi->get('Email', [
+      'contact_id' => $contact_id,
+      'is_primary' => 1,
+      'sequential' => 1,
+      'options' => ['limit' => 1],
+    ]);
+    $email = $emails[0]['email'] ?? NULL;
+    if (empty($email)) {
+      $this->logger->notice('No Drupal user created: CiviCRM contact %id has no primary email address.', ['%id' => $contact_id]);
       return;
     }
 
@@ -145,8 +161,8 @@ class UserCreate extends RulesActionBase implements ContainerFactoryPluginInterf
 
     $params = [
       'name' => $format,
-      'mail' => $contact['email'],
-      'init' => $contact['email'],
+      'mail' => $email,
+      'init' => $email,
       'status' => (bool) $is_active,
     ];
 
@@ -184,12 +200,14 @@ class UserCreate extends RulesActionBase implements ContainerFactoryPluginInterf
 
     if ($violations->count() === 0 && $user->save()) {
       $this->civicrmApi->civicrmInitialize();
+      // The user-framework name CiviCRM registered this Drupal under.
+      $uf = defined('CIVICRM_UF') ? CIVICRM_UF : 'Drupal8';
 
       if ($contact['contact_type'] === 'Individual') {
-        \CRM_Core_BAO_UFMatch::synchronizeUFMatch($user, $user->id(), $contact['email'], 'Drupal8', NULL, 'Individual', TRUE);
+        \CRM_Core_BAO_UFMatch::synchronizeUFMatch($user, $user->id(), $email, $uf, NULL, 'Individual', TRUE);
       }
       else {
-        \CRM_Core_BAO_UFMatch::synchronizeUFMatch($user, $user->id(), $contact['email'], 'Drupal8', NULL, NULL, TRUE);
+        \CRM_Core_BAO_UFMatch::synchronizeUFMatch($user, $user->id(), $email, $uf, NULL, NULL, TRUE);
       }
 
       $this

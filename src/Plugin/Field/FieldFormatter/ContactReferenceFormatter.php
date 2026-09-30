@@ -22,7 +22,7 @@ class ContactReferenceFormatter extends EntityReferenceLabelFormatter {
   /**
    * {@inheritdoc}
    */
-  protected function checkAccess(EntityInterface $entity) {
+  protected function checkAccess(EntityInterface $entity): AccessResult {
     $permissions = [
       'view all contacts',
       'access all custom data',

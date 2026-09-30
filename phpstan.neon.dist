@@ -1,0 +1,20 @@
+# PHPStan configuration for CiviCRM Entity.
+#
+# CiviCRM loads its CRM_* and Civi\* classes at runtime, so without pointing
+# PHPStan at the CiviCRM source every Civi call is reported as class.notFound
+# and the real analysis is drowned out. scanDirectories makes those symbols
+# discoverable without adding them to the analysed set.
+parameters:
+  level: 1
+  # The optional integration submodules under modules/ are analysed by the CI
+  # job that installs their contributed dependencies; analysing them without
+  # rules/field_group/ds/search_api present reports only missing-dependency
+  # noise. Add them locally once those modules are installed.
+  paths:
+    - src
+    - tests/src/Unit
+  scanDirectories:
+    - ../../../../vendor/civicrm/civicrm-core
+  excludePaths:
+    analyseAndScan:
+      - src/ProxyClass

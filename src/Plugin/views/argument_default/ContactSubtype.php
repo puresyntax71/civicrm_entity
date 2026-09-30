@@ -19,7 +19,7 @@ class ContactSubtype extends ContactId {
   /**
    * {@inheritdoc}
    */
-  protected function defineOptions() {
+  protected function defineOptions(): array {
     $options = parent::defineOptions();
     $options['no_subtype'] = ['default' => 'none'];
     $options['multiple_subtype'] = ['default' => 'first'];
@@ -88,14 +88,14 @@ class ContactSubtype extends ContactId {
   /**
    * {@inheritdoc}
    */
-  public function getCacheMaxAge() {
+  public function getCacheMaxAge(): int {
     return Cache::PERMANENT;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getCacheContexts() {
+  public function getCacheContexts(): array {
     return ['user'];
   }
 

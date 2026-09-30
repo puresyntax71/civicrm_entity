@@ -51,7 +51,7 @@ class MailingEvent extends NumericField {
   /**
    * {@inheritdoc}
    */
-  public function getValue(ResultRow $values, $field = NULL) {
+  public function getValue(ResultRow $values, $field = NULL): mixed {
     $value = parent::getValue($values, $field);
 
     if (!class_exists($this->definition['bao'])) {

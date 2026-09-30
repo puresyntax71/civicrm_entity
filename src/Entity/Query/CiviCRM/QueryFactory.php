@@ -1,12 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\civicrm_entity\Entity\Query\CiviCRM;
 
+use Drupal\civicrm_entity\CiviCrmApiInterface;
+use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\Core\Entity\Query\QueryAggregateInterface;
 use Drupal\Core\Entity\Query\QueryBase;
 use Drupal\Core\Entity\Query\QueryException;
 use Drupal\Core\Entity\Query\QueryFactoryInterface;
-use Drupal\civicrm_entity\CiviCrmApiInterface;
+use Drupal\Core\Entity\Query\QueryInterface;
 
 /**
  * Factory class creating entity query objects in CiviCRM.
@@ -18,46 +23,35 @@ class QueryFactory implements QueryFactoryInterface {
   /**
    * The namespace of this class, the parent class etc.
    *
-   * @var array
+   * @var string[]
    */
-  protected $namespaces;
+  protected array $namespaces;
 
-  /**
-   * The CiviCRM API service.
-   *
-   * @var \Drupal\civicrm_entity\CiviCrmApiInterface
-   */
-  protected $civicrmApi;
-
-  /**
-   * Constructs a QueryFactory object.
-   *
-   * @param \Drupal\civicrm_entity\CiviCrmApiInterface $civicrm_api
-   *   The CiviCRM API bridge.
-   */
-  public function __construct(CiviCrmApiInterface $civicrm_api) {
+  public function __construct(
+    protected CiviCrmApiInterface $civicrmApi,
+    protected CacheBackendInterface $cache,
+  ) {
     $this->namespaces = QueryBase::getNamespaces($this);
-    $this->civicrmApi = $civicrm_api;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function get(EntityTypeInterface $entity_type, $conjunction) {
-    // @todo copy paste, evaluate if they do.
-    if ($conjunction == 'OR') {
-      throw new QueryException("CiviCRM entity queries do not support OR conditions.");
+  public function get(EntityTypeInterface $entity_type, $conjunction): QueryInterface {
+    if ($conjunction === 'OR') {
+      throw new QueryException('CiviCRM entity queries do not support OR conditions.');
     }
+
     $class = QueryBase::getClass($this->namespaces, 'Query');
-    return new $class($entity_type, $conjunction, $this->namespaces, $this->civicrmApi);
+
+    return new $class($entity_type, $conjunction, $this->namespaces, $this->civicrmApi, $this->cache);
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getAggregate(EntityTypeInterface $entity_type, $conjunction) {
-    // @todo copy paste, evaluate if they do.
-    throw new QueryException("CiviCRM entity queries do not support aggregate queries.");
+  public function getAggregate(EntityTypeInterface $entity_type, $conjunction): QueryAggregateInterface {
+    throw new QueryException('CiviCRM entity queries do not support aggregate queries.');
   }
 
 }

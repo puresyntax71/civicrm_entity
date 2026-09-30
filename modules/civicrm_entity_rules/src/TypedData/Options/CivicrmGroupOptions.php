@@ -38,8 +38,9 @@ class CivicrmGroupOptions extends OptionsProviderBase implements ContainerInject
   public function getPossibleOptions(?AccountInterface $account = NULL) {
     $options = [];
 
-    // Load all the node types.
-    $groups = $this->civicrmApi->get('group', []);
+    // Every group: both APIs cap an unbounded read at 25 rows, which
+    // truncated this list on any site with more groups than that.
+    $groups = $this->civicrmApi->get('group', ['options' => ['limit' => 0]]);
 
     foreach ($groups as $group_id => $group) {
       $options[$group_id] = $group['title'];
