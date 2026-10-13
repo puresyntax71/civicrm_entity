@@ -38,6 +38,13 @@ final class SupportedEntities {
   private static ?array $info = NULL;
 
   /**
+   * Whether the entity information is being built.
+   *
+   * @var bool
+   */
+  private static bool $building = FALSE;
+
+  /**
    * Gets information about the supported CiviCRM entities.
    *
    * Building this needs CiviCRM, so the result is cached. Without that every
@@ -57,7 +64,21 @@ final class SupportedEntities {
       return self::$info = $cached->data;
     }
 
-    $info = self::buildInfo();
+    // Building the information initializes CiviCRM. While CiviCRM boots it can
+    // run code that asks for this information again, for example an entity
+    // type build or alter started by a config override. Initializing CiviCRM
+    // from there reaches a half-booted CiviCRM, so the nested call gets no
+    // entities instead. That result is not cached.
+    if (self::$building) {
+      return [];
+    }
+    self::$building = TRUE;
+    try {
+      $info = self::buildInfo();
+    }
+    finally {
+      self::$building = FALSE;
+    }
     $cache?->set(self::CACHE_ID, $info, CacheBackendInterface::CACHE_PERMANENT, [CacheTags::METADATA]);
 
     return self::$info = $info;
