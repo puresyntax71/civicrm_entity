@@ -3,9 +3,9 @@ type: module
 description: 'Expose CiviCRM entities as Drupal entities.'
 package: CiviCRM
 container_rebuild_required: true
-core_version_requirement: ^11.3 || ^12
+core_version_requirement: ^11.4 || ^12
 dependencies:
-  - civicrm:civicrm
+  - civicrm
   - drupal:datetime
   - drupal:filter
   - drupal:options
