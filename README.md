@@ -31,7 +31,7 @@ integration module only when its dependency supports your Drupal core version:
 | Display Suite bundle settings | `civicrm_entity_ds` | `ds` |
 
 The integration modules declare the same core compatibility as CiviCRM Entity
-itself, Drupal 11.3 and 12. Whether one can be installed on a given site depends
+itself, Drupal 11.4 and 12. Whether one can be installed on a given site depends
 on its dependency: at the time of writing the published releases of these
 contributed modules support Drupal 11 but not yet Drupal 12, so on Drupal 12 an
 integration becomes installable when its dependency ships a compatible release.
@@ -55,7 +55,7 @@ If upgrading from Drupal 9 to Drupal 10, simply include that module:
 
 8.x-3.x for Drupal 9 Known to work with CiviCRM 5.51+
 4.0.x for Drupal 10 Requires CiviCRM 5.60+
-5.0.x for Drupal 11.3+ and Drupal 12
+5.0.x for Drupal 11.4+ and Drupal 12
 
 We do our best to support as many versions of CiviCRM Core as is feasible. 
 
