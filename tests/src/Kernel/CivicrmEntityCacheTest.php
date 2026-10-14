@@ -354,15 +354,25 @@ class CivicrmEntityCacheTest extends KernelTestBase {
 
   /**
    * Tests that a CiviCRM cache clear drops the derived metadata.
+   *
+   * Runs CiviCRM's own system rebuild rather than dispatching an event by
+   * name, so the test fails if the subscriber listens for an event CiviCRM
+   * never dispatches.
    */
   public function testCivicrmCacheClearDropsDerivedMetadata(): void {
     $map = $this->container->get('civicrm_entity.entity_reference_map');
     $this->assertNotEmpty($map->getReferences('Relationship'));
     $this->assertNotFalse($this->container->get('cache.civicrm_entity_metadata')->get('civicrm_entity:references'));
+    $this->primeProbe('field_info', ['entity_field_info']);
+    $this->primeProbe('views_data', ['views_data']);
+    $this->primeProbe('unrelated', ['civicrm_contact_list']);
 
-    \Civi::dispatcher()->dispatch('hook_civicrm_postCacheClear', GenericHookEvent::create([]));
+    \Civi::rebuild(['system' => TRUE])->execute();
 
     $this->assertFalse($this->container->get('cache.civicrm_entity_metadata')->get('civicrm_entity:references'));
+    $this->assertProbeInvalidated('field_info');
+    $this->assertProbeInvalidated('views_data');
+    $this->assertProbeValid('unrelated');
   }
 
   /**

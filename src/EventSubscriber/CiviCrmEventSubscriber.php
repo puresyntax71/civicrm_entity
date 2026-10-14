@@ -47,7 +47,7 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
       'hook_civicrm_post' => 'onPost',
       'hook_civicrm_merge' => 'onMerge',
       'hook_civicrm_custom' => 'onCustom',
-      'hook_civicrm_postCacheClear' => 'onPostCacheClear',
+      'civi.core.clearcache' => 'onClearCache',
     ];
   }
 
@@ -242,10 +242,20 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
   }
 
   /**
-   * Invalidates cached CiviCRM metadata after a CiviCRM cache clear.
+   * Invalidates everything built from CiviCRM metadata after a cache clear.
+   *
+   * CiviCRM dispatches civi.core.clearcache from its system rebuild: "Cleanup
+   * caches", installing or removing an extension, a CiviCRM upgrade. None of
+   * those reaches hook_civicrm_post, so this is the only signal that fields or
+   * options changed underneath Drupal. Base field definitions and Views data
+   * are derived from the same metadata, so they go too, as they do when a
+   * custom field is written.
+   *
+   * @see \Civi\Core\Rebuilder::execute()
    */
-  public function onPostCacheClear(GenericHookEvent $event): void {
+  public function onClearCache(): void {
     $this->cacheInvalidator->invalidateMetadata();
+    $this->cacheTagsInvalidator->invalidateTags(['entity_field_info', 'views_data']);
   }
 
   /**
