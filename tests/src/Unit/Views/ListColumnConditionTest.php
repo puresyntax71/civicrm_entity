@@ -12,8 +12,6 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Tests the SQL that matches the items of a CiviCRM list column.
- *
- * @see docs/list-fields-in-views-plan.md
  */
 #[Group('civicrm_entity')]
 final class ListColumnConditionTest extends TestCase {

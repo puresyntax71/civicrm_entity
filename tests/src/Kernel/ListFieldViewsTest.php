@@ -20,12 +20,10 @@ use PHPUnit\Framework\Attributes\Group as TestGroup;
  *
  * In api4_native a field CiviCRM keeps as a list in one column is a
  * multi-value field with custom storage, which core's Views data skips, so
- * every one had no handler (punch list F-UT28, J2). Covered here, one per
- * list form: contacts' preferred communication methods (bookend), a
- * participant's roles (trimmed), a group's parents and children (comma), and
- * a participant's fee levels, which have no option list.
- *
- * @see docs/list-fields-in-views-plan.md
+ * every one had no handler. Covered here, one per list form: contacts'
+ * preferred communication methods (bookend), a participant's roles
+ * (trimmed), a group's parents and children (comma), and a participant's fee
+ * levels, which have no option list.
  */
 #[TestGroup('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

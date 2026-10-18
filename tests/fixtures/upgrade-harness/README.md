@@ -11,7 +11,7 @@ drush -l URL php:script checkpoint.php -- <name> <out.json> [--rows=5] [--since-
 php compare.php <a.json> <b.json> [--allow=<allow.json>] [--no-fail] [--format=text|json]
 ```
 
-`scripts/upgrade-test/verify.sh` calls them as
+An upgrade test calls them at each checkpoint as
 `checkpoint.php -- <checkpoint> out/<run>/<checkpoint>.json --since-wid=<previous meta.max_wid>`
 and `compare.php <previous>.json <checkpoint>.json --allow=config-set/expected-diffs/<checkpoint>.json --no-fail`.
 
@@ -62,9 +62,9 @@ is always `regressions=N expected=M changes=K info=I`.
 
 ### The allowlist
 
-A regression that is documented (a finding in `docs/upgrade-test-d11-4x-to-5x.md`)
-is listed once per checkpoint in `config-set/expected-diffs/<checkpoint>.json`
-and prints as **expected** instead:
+A regression that is documented and deliberate is listed once per checkpoint
+in `config-set/expected-diffs/<checkpoint>.json` and prints as **expected**
+instead:
 
 ```json
 {

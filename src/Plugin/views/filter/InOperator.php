@@ -25,7 +25,6 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * there is no option list and the value is typed.
  *
  * @see \Drupal\civicrm_entity\Views\ListColumnCondition
- * @see docs/list-fields-in-views-plan.md
  */
 #[ViewsFilter("civicrm_entity_in_operator")]
 class InOperator extends BaseInOperator {
@@ -194,7 +193,7 @@ class InOperator extends BaseInOperator {
    */
   public function query() {
     // A saved operator this filter cannot read would add no condition, and
-    // the View would list what its filter was meant to hide (punch list J4).
+    // the View would list what its filter was meant to hide.
     if ($this->isMulti() && !isset($this->operators()[$this->operator])) {
       $this->ensureMyTable();
       assert($this->query instanceof Sql);

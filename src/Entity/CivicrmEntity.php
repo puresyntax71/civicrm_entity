@@ -54,8 +54,8 @@ class CivicrmEntity extends ContentEntityBase {
    * renders an entity's label wherever it links to the entity, and
    * LinkGenerator escapes that title as a string, so a NULL label was a
    * TypeError on every Views page and every view display that linked to one
-   * of those entities (upgrade-test finding F-UT9). An empty label falls back
-   * to the type's label and the id.
+   * of those entities. An empty label falls back to the type's label and the
+   * id.
    *
    * @return string|\Drupal\Core\StringTranslation\TranslatableMarkup|null
    *   The entity label.
@@ -314,7 +314,7 @@ class CivicrmEntity extends ContentEntityBase {
     $params = [];
     // Set by the storage while an existing entity is saved: what CiviCRM held
     // before this save. An empty field is left out of the request, but one
-    // emptied since then is sent as a clear (punch list J13).
+    // emptied since then is sent as a clear.
     $original = $this->civicrmLoaded ? $this->getOriginal() : NULL;
     /** @var \Drupal\Core\Field\FieldItemListInterface $items */
     foreach ($this->getFields() as $field_name => $items) {
@@ -357,7 +357,7 @@ class CivicrmEntity extends ContentEntityBase {
         // empty already stays out, so a save never clears what was not
         // loaded. A multi-record custom field on the entity it extends (api3)
         // holds one record's value, which CiviCRM would write as a new
-        // record (I3); an empty one is not sent. Its record type's own fields
+        // record; an empty one is not sent. Its record type's own fields
         // are cleared like any other.
         // @see \CRM_Core_DAO::copyValues()
         // @see \Civi\Api4\Utils\FormattingUtil::formatWriteParams()
@@ -384,8 +384,8 @@ class CivicrmEntity extends ContentEntityBase {
           // A date with no time is a day on the calendar, not an instant, and
           // Drupal and CiviCRM store it alike. Moved into the user's timezone,
           // it became the evening before west of UTC: every save of a contact
-          // moved its birth date back a day (punch list I4). Loading already
-          // leaves these alone.
+          // moved its birth date back a day. Loading already leaves these
+          // alone.
           // @see \Drupal\civicrm_entity\CiviEntityStorage::civicrmDateToUtc()
           $value = $main_property->getValue();
         }
@@ -443,8 +443,7 @@ class CivicrmEntity extends ContentEntityBase {
    * Whether an entity's field holds a value its form could have shown.
    *
    * A widget that cannot show a stored value submits the field empty: an
-   * option the field no longer offers (an Autocomplete-Select field in `auto`
-   * has no options, punch list J33), or a reference to an entity that does
+   * option the field no longer offers, or a reference to an entity that does
    * not load (CiviCRM refuses it while checking permissions, or it is gone).
    * That empty value is the widget's, not a clear somebody chose, so a field
    * holding only such values is not cleared.

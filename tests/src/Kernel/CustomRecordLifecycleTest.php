@@ -25,8 +25,6 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * A record type is installed when its group appears and forgotten when it
  * goes, at the next cache rebuild. Neither creates, alters nor drops a
  * CiviCRM table, and configuration naming a vanished type is kept.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
@@ -184,11 +182,11 @@ final class CustomRecordLifecycleTest extends CivicrmEntityTestBase {
    * A group gone and back without CiviCRM's API leaves the routes buildable.
    *
    * A database restore or import, a reinstall or an SQL edit changes
-   * CiviCRM's tables without a hook (punch list J1). The entity type
-   * definitions cached before still hold the gone group's type, whose fields
-   * cannot be built; and once a route rebuild has thrown, core's route builder
-   * refuses every later one in the request as recursive. CiviCRM's system
-   * rebuild, which then rebuilds Drupal's routes, threw so.
+   * CiviCRM's tables without a hook. The entity type definitions cached before
+   * still hold the gone group's type, whose fields cannot be built; and once a
+   * route rebuild has thrown, core's route builder refuses every later one in
+   * the request as recursive. CiviCRM's system rebuild, which then rebuilds
+   * Drupal's routes, threw so.
    */
   public function testGroupGoneAndBackOutOfBand(): void {
     $this->config('civicrm_entity.settings')
@@ -237,7 +235,7 @@ final class CustomRecordLifecycleTest extends CivicrmEntityTestBase {
    * A type gone with its group is not found at its routes, which stay.
    *
    * The definition goes with the group, the routes only at the next route
-   * rebuild, and core failed on them with the missing type (punch list J29).
+   * rebuild, and core failed on them with the missing type.
    * The parent's "Add" action, cached with the parent's page, carries the tag
    * that clearing the definitions invalidates.
    */
@@ -276,10 +274,10 @@ final class CustomRecordLifecycleTest extends CivicrmEntityTestBase {
    *
    * The entity update manager hands a field storage change to the type's
    * storage schema, whose SQL parent adds the column to the base table: for
-   * these types that is CiviCRM's own (upgrade-test finding F-UT13). This
-   * test's Drupal connection is prefixed and CiviCRM's is not, so without the
-   * guard the install throws on a missing prefixed table; on a site whose
-   * CiviCRM shares Drupal's database it would alter CiviCRM's.
+   * these types that is CiviCRM's own. This test's Drupal connection is
+   * prefixed and CiviCRM's is not, so without the guard the install throws on
+   * a missing prefixed table; on a site whose CiviCRM shares Drupal's database
+   * it would alter CiviCRM's.
    */
   public function testBaseFieldInstallLeavesCiviCrmTablesAlone(): void {
     $this->rebuild();

@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests which rich text values are left to a text editor (punch list J39).
+ * Tests which rich text values are left to a text editor.
  *
  * A text editor drops the markup its format does not allow, so a value with
  * any is edited as HTML. The restrictions are core's own, from the filters.

@@ -20,7 +20,7 @@ use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests the module's Views plugins against their schema (punch list J35).
+ * Tests the module's Views plugins against their schema.
  *
  * Several plugins had options their schema did not describe, so the strict
  * schema check of a kernel test, and `drush config:inspect`, rejected any View
@@ -64,9 +64,9 @@ final class ViewsPluginSchemaTest extends CivicrmEntityTestBase {
       ->set('api_backend', 'api4_native')
       ->save();
     $this->enableCiviCase();
-    // A custom field's handler is built only for whom its group is open
-    // (punch list J10). Created after CiviCase is enabled: a user created
-    // before it did not have the permission here afterwards.
+    // A custom field's handler is built only for whom its group is open.
+    // Created after CiviCase is enabled: a user created before it did not
+    // have the permission here afterwards.
     $this->createUser([], 'placeholder');
     $this->setCurrentUser($this->createUser(['view all contacts', 'access all custom data']));
 
@@ -205,7 +205,7 @@ final class ViewsPluginSchemaTest extends CivicrmEntityTestBase {
   }
 
   /**
-   * The location relationships' forms show what was saved (punch list J37).
+   * The location relationships' forms show what was saved.
    *
    * The location type was cast to an integer for its radios, so `default`
    * was shown as 0, "Any", and applying the form unchanged saved that.

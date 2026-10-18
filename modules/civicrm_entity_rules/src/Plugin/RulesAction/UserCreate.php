@@ -60,7 +60,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
     ),
   ],
   // The name doExecute() provides, and 4.0.x's annotation declared; Rules
-  // throws for a provided value the definition does not name (punch list J20).
+  // throws for a provided value the definition does not name.
   provides: [
     "civicrm_user" => new ContextDefinition(
       data_type: "entity:user",

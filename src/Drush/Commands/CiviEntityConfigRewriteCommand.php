@@ -25,9 +25,6 @@ use Symfony\Component\Console\Question\ConfirmationQuestion;
  *
  * Reports by default and writes only with --apply, because it edits site
  * configuration and there is no undo beyond a configuration import.
- *
- * @see docs/api4-native-mode.md
- * @see docs/drush-commands.md
  */
 #[AsCommand(
   name: 'civicrm-entity:config-rewrite',

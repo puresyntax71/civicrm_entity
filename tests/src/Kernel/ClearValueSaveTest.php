@@ -18,13 +18,13 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * An empty field was left out of the request, so CiviCRM kept the old value:
  * emptying a text, number or date field, unchecking every checkbox or
- * deselecting every option of a multi-select changed nothing (punch list
- * J13). A field emptied since the entity was loaded is now sent as a clear;
- * one that was empty already is still left out. CiviCRM stores an empty
- * multi-value Country or StateProvince field as the list [0] (CRM-3415), so
- * through API4 those are cleared with a list of one empty item. API3 has no
- * value that clears them: it stores [0] for an empty one, then refuses the 0
- * on the next save. There they keep their values, as in 4.0.x.
+ * deselecting every option of a multi-select changed nothing. A field emptied
+ * since the entity was loaded is now sent as a clear; one that was empty
+ * already is still left out. CiviCRM stores an empty multi-value Country or
+ * StateProvince field as the list [0] (CRM-3415), so through API4 those are
+ * cleared with a list of one empty item. API3 has no value that clears them:
+ * it stores [0] for an empty one, then refuses the 0 on the next save. There
+ * they keep their values, as in 4.0.x.
  *
  * A value its form could not have shown is not cleared either: here an
  * option disabled since it was stored. A form submits it empty although
@@ -32,7 +32,7 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * An Autocomplete-Select field with an option list is a list field in `api3`
  * and `auto`. API4 loads no options for it, so `auto` offered none and could
- * not clear it (punch list J33); its options now come from its option group.
+ * not clear it; its options now come from its option group.
  *
  * @see \Drupal\civicrm_entity\Entity\CivicrmEntity::civicrmApiNormalize()
  */
@@ -275,9 +275,9 @@ final class ClearValueSaveTest extends CivicrmEntityTestBase {
    * In api3 an emptied multi-record field changes no record.
    *
    * There a multi-record field holds one record's value, and a save sends it
-   * back as a new record (punch list I3, kept). Clears sent the same way
-   * would add an empty one. Every field of the group is emptied, so that I3
-   * itself sends nothing.
+   * back as a new record, as 4.0.x does. Clears sent the same way would add an
+   * empty one. Every field of the group is emptied, so that the write-back
+   * itself has nothing to send.
    */
   public function testApi3MultiRecordFieldIsNotCleared(): void {
     $this->switchMode('api3');

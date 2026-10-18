@@ -58,7 +58,6 @@ trait CivicrmEntityTrait {
     // step calls drupal_flush_all_caches(). Attach the current container's
     // subscribers and remove the replaced ones, or each would answer every
     // hook twice.
-    // @see docs/hook-forwarding-i10-i11.md
     if ($this->container->has('civicrm.event_subscriber_registrar')) {
       $this->container->get('civicrm.event_subscriber_registrar')->register();
       $this->removeReplacedCivicrmSubscribers();

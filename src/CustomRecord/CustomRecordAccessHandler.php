@@ -14,7 +14,7 @@ use Drupal\Core\Session\AccountInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Access to the records of a multi-record custom group (decision 5).
+ * Access to the records of a multi-record custom group.
  *
  * A record is part of its parent, so access to the parent comes first: view
  * access to view a record, update access to create, edit or delete one. Then
@@ -23,7 +23,6 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * allow.
  *
  * @see \Drupal\civicrm_entity\Access\CustomGroupAccess
- * @see docs/multi-record-phase-2-plan.md
  */
 final class CustomRecordAccessHandler extends CivicrmEntityAccessHandler {
 
@@ -89,9 +88,8 @@ final class CustomRecordAccessHandler extends CivicrmEntityAccessHandler {
    *
    * A parent passed as `entity_id` in the context must allow update. Without
    * one, as when the add form's route is checked, the account must be able to
-   * update a parent of the type at all (punch list J9); the parent chosen on
-   * the form is checked when it is submitted. Either way, the group's rule
-   * for editing.
+   * update a parent of the type at all; the parent chosen on the form is
+   * checked when it is submitted. Either way, the group's rule for editing.
    */
   protected function checkCreateAccess(AccountInterface $account, array $context, $entity_bundle = NULL): AccessResultInterface {
     $admin = $this->entityType->getAdminPermission();

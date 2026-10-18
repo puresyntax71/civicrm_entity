@@ -212,7 +212,6 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    *   Normalized field metadata keyed by `custom_N`.
    *
    * @see \Drupal\civicrm_entity\Entity\FieldDefinitionProvider::applyMultiRecordContract()
-   * @see docs/multi-record-custom-groups.md
    */
   private function getMultiRecordFields(string $api3, string $action): array {
     $fields = [];
@@ -252,8 +251,6 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    *
    * @return string[]
    *   API4 field names, in API4's own spelling.
-   *
-   * @see docs/api4-native-mode.md
    */
   public function getNativeFieldNames(string $entity, string $action = 'create'): array {
     $this->initialize();
@@ -321,7 +318,7 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    *
    * API4 describes an Autocomplete-Select custom field with an option group
    * as a reference to OptionValue and loads no options for it, where API3
-   * offers the group's active values (punch list J33).
+   * offers the group's active values.
    *
    * @return array<string, string>
    *   Labels keyed by value; empty for a field without an option group.
@@ -407,8 +404,7 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    * expose -- so the gateway can select API3 in auto mode, or report the
    * request unsupported in the API4-only modes, before any record query runs.
    *
-   * Single-record groups were refused here until 2026-09-02; see
-   * docs/fable-51-review.md F14.
+   * Single-record groups were refused here until 2026-09-02.
    */
   public function getCustomValues(array $params): ?array {
     $return = $params['return'] ?? [];
@@ -504,9 +500,6 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    * group has no row of its own: writing the field is an update of the entity
    * the group extends, and any `id` is ignored, which is how API3 addressed it
    * too. Single-record groups were refused here until 2026-09-02.
-   *
-   * Recorded as B11 in docs/outstanding-punch-list.md and F14 in
-   * docs/fable-51-review.md.
    *
    * @return array|null
    *   The written record keyed by ID, or NULL if the shape is unsupported.
@@ -635,8 +628,6 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    * ever returned; it costs one indexed query per read. The value is a plain
    * list of contact IDs. API3's is keyed from 1, which left the Drupal
    * field's first delta empty; Api3EntityClient re-keys it to match.
-   *
-   * Recorded as F22 in docs/fable-51-review.md.
    */
   private function attachCaseClients(array &$records): void {
     $ids = array_values(array_filter(array_map(static fn(array $r): ?int => isset($r['id']) ? (int) $r['id'] : NULL, $records)));

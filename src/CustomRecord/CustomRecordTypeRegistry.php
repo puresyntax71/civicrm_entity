@@ -14,8 +14,6 @@ use Drupal\Core\Entity\EntityTypeInterface;
  * Each active multi-record group whose extended entity is a registered type
  * gets an entity type of its own, holding the group's records. They exist in
  * `auto` and `api4_native` only: `api3` keeps 4.0.x, which had none.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 final class CustomRecordTypeRegistry {
 

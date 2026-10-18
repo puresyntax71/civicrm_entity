@@ -204,7 +204,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
           // A list CiviCRM keeps in one column. API4's shape makes it a
           // multi-value field with custom storage, which core describes
           // neither way: every list field in api4_native, and a record's in
-          // auto too (punch list J2, F-UT28).
+          // auto too.
           $data[$views_base_table][$column] = $this->getListFieldViewsData($field_definition, (bool) $custom_record);
         }
 
@@ -357,7 +357,6 @@ class CivicrmEntityViewsData extends EntityViewsData {
     // this does not follow is_required as core's does for base fields.
     // Without it a saved empty operator adds no condition at all, unless the
     // display has a relationship: FilterPluginBase::init() then sets it.
-    // @see docs/outstanding-punch-list.md J4
     $filter = ['allow empty' => TRUE] + $this->getViewsFilterPlugin($field_metadata);
 
     $views_field[$field_metadata['table_name']][$field_metadata['column_name']] = [
@@ -365,7 +364,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
       'help' => $this->t('@message', ['@message' => empty($field_metadata['help_post']) ? 'Custom data field.' : $field_metadata['help_post']]),
       'field' => $this->getViewsFieldPlugin($field_metadata),
       // A list is matched item by item, as its filter matches it; the string
-      // and numeric arguments compared the whole column (punch list J32).
+      // and numeric arguments compared the whole column.
       'argument' => empty($filter['multi']) ? $this->getViewsArgumentPlugin($field_metadata) : [
         'id' => 'civicrm_entity_list',
       ] + array_intersect_key($filter, array_flip(['options callback', 'options arguments'])),
@@ -424,8 +423,6 @@ class CivicrmEntityViewsData extends EntityViewsData {
    *
    * @return array
    *   The field's Views data.
-   *
-   * @see docs/list-fields-in-views-plan.md
    */
   protected function getListFieldViewsData(FieldDefinitionInterface $field_definition, bool $custom_record): array {
     $serialize = (int) $field_definition->getFieldStorageDefinition()->getSetting('civicrm_entity_serialize');
@@ -510,8 +507,6 @@ class CivicrmEntityViewsData extends EntityViewsData {
         //
         // Hence merge rather than assign: overwriting cost the field, sort and
         // argument handlers in two of the three modes.
-        //
-        // @see docs/outstanding-punch-list.md B1
         $contact_record_fields = [
           'assignee_contact_id' => [
             'title' => $this->t('Assignee Contact'),
@@ -659,7 +654,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
           $views_field['civicrm_contact']['contact_sub_type']['filter']['options callback'] = '\CRM_Contact_DAO_Contact::buildOptions';
           $views_field['civicrm_contact']['contact_sub_type']['filter']['options arguments'] = 'contact_sub_type';
           $views_field['civicrm_contact']['contact_sub_type']['filter']['multi'] = TRUE;
-          // A list in every mode, and a string field in api3 (punch list J32).
+          // A list in every mode, and a string field in api3.
           $views_field['civicrm_contact']['contact_sub_type']['argument'] = [
             'id' => 'civicrm_entity_list',
             'options callback' => '\CRM_Contact_DAO_Contact::buildOptions',

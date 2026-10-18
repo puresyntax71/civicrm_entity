@@ -20,7 +20,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests what an unconfigured record type shows and offers (punch list J3).
+ * Tests what an unconfigured record type shows and offers.
  *
  * A record type is an entity type of its own, so until a site builder
  * configures it, its page and its form are built from its base fields'
@@ -260,7 +260,7 @@ final class CustomRecordDisplayTest extends CivicrmEntityTestBase {
     foreach (['fee', 'referee'] as $name) {
       $this->assertNull($form->getComponent($this->parentFields[$name]), "parent $name widget");
     }
-    // A Boolean Radio field gets radios on every type (punch list J38).
+    // A Boolean Radio field gets radios on every type.
     $this->assertSame('options_buttons', $form->getComponent($this->parentFields['flag'])['type'] ?? NULL, 'parent flag widget');
     $this->assertSame('hidden', $view->getComponent($this->parentFields['nickname'])['label'] ?? NULL, 'parent nickname label');
     $flag = $this->container->get('entity_field.manager')->getBaseFieldDefinitions('civicrm_contact')[$this->parentFields['flag']];

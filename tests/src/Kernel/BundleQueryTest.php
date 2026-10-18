@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests entity queries on the computed bundle (punch list J19).
+ * Tests entity queries on the computed bundle.
  *
  * With civicrm_entity_bundles, an activity's bundle is the machine name of
  * its type's label, and no column holds it. A query naming the bundle reads

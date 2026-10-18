@@ -283,9 +283,9 @@ class RequirementsHooksTest extends UnitTestCase {
   /**
    * A site with no text format chosen is told its rich text shows its tags.
    *
-   * Punch list J6: the fallback format escapes HTML. A new site gets Basic
-   * HTML where there is one, and one upgraded from 4.0.x keeps its setting.
-   * Only a choice clears the warning, so there is none without one to make.
+   * The fallback format escapes HTML. A new site gets Basic HTML where there
+   * is one, and one upgraded from 4.0.x keeps its setting. Only a choice
+   * clears the warning, so there is none without one to make.
    *
    * @covers ::runtimeRequirements
    */

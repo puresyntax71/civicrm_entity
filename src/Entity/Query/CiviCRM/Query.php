@@ -179,7 +179,7 @@ class Query extends QueryBase implements QueryInterface {
    * With civicrm_entity_bundles, an event's or an activity's bundle is
    * computed: the machine name of its type's label. Core asks for bundles,
    * for example for an entity reference limited to some, and so does Search
-   * API for a datasource limited to some (punch list J19).
+   * API for a datasource limited to some.
    *
    * @param string $operator
    *   The condition's operator.

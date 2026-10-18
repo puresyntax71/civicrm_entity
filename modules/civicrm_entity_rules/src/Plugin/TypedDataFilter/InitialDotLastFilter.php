@@ -24,7 +24,7 @@ class InitialDotLastFilter extends DataFilterBase {
    */
   public function canFilter(DataDefinitionInterface $definition) : bool {
     // Core keeps the type in the EntityType constraint as ['type' => ...]
-    // now, so ask the definition for it (punch list J21).
+    // now, so ask the definition for it.
     return $definition instanceof EntityDataDefinitionInterface
       && $definition->getEntityTypeId() === 'civicrm_contact';
   }

@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests the text format of rich text from CiviCRM (punch list J6 and J39).
+ * Tests the text format of rich text from CiviCRM.
  *
  * The setting was empty on install, so rich text rendered through the
  * fallback format, which escapes HTML, and showed its tags: a new site takes

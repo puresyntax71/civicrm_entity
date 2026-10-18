@@ -20,8 +20,6 @@ use PHPUnit\Framework\Attributes\Group;
  * `Custom_<Group>`, with fields named without their group. The gateway
  * presents them as `custom_N`, the name they have everywhere else, and
  * routes every operation to API4 in both modes that have record types.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

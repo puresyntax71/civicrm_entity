@@ -19,7 +19,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests access to the records of a multi-record custom group (decision 5).
+ * Tests access to the records of a multi-record custom group.
  *
  * A record needs access to its parent and CiviCRM's rule for its group: all
  * custom data, or an ACL granting the group to the user's contact.
@@ -154,8 +154,8 @@ final class CustomRecordAccessTest extends CivicrmEntityTestBase {
    * Creating a record needs the group's edit rule, and the parent's update.
    *
    * Without a parent, as when the add form's route is checked, the update of
-   * a parent of the type at all (punch list J9): CiviCRM's install grants
-   * anonymous users all custom data, which alone opened every add form.
+   * a parent of the type at all: CiviCRM's install grants anonymous users all
+   * custom data, which alone opened every add form.
    */
   public function testCreateAccess(): void {
     $parentId = (int) $this->container->get('entity_type.manager')->getStorage(self::TYPE)->load($this->recordId)->get('entity_id')->target_id;

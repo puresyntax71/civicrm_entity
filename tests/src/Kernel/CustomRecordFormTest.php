@@ -19,8 +19,6 @@ use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Tests the forms and pages of a multi-record custom group's records.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

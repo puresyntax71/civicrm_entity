@@ -11,7 +11,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Tests how CivicrmSql gives each Views row its entities (punch list J27).
+ * Tests how CivicrmSql gives each Views row its entities.
  */
 #[Group('civicrm_entity')]
 final class CivicrmSqlTest extends TestCase {

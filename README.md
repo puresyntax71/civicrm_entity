@@ -114,16 +114,16 @@ drush civicrm-entity:config-rewrite --from=api3 --apply  # rewrite
 ```
 
 It renames what it can and lists what has no API4 counterpart for you to decide
-on. Run it after the switch, not before. See the project's
-[CiviCRM Entity documentation](docs/index.md).
+on. Run it after the switch, not before.
 
 Run `drush civicrm-entity:api-audit` after an upgrade or after enabling a
 CiviCRM component/extension. The report includes provider availability,
 registered Drupal entity types, operation routing, field drift, and configured
 fields outside the known API3-era field names. Upgrade-time configuration drift
 forces the affected entity to API3 in `auto` without applying a destructive
-entity schema update. See the [Drush command reference](docs/drush-commands.md)
-and [test guide](docs/run-tests.md).
+entity schema update. Run `drush list --filter=civicrm-entity` for the
+commands, and `drush help <command>` for each one's options. See the
+[test guide](tests/README.md) for running the tests.
 
 ### Adding a write adapter
 

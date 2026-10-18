@@ -24,8 +24,6 @@ use Drupal\civicrm\Civicrm;
  * The mode is read per call rather than resolved once in the constructor:
  * `api_backend` is configuration, the kernel suite changes it mid-test, and a
  * memoised answer would survive the change.
- *
- * @see docs/api4-native-mode.md
  */
 class CiviEntityFieldMapper {
 
@@ -40,7 +38,7 @@ class CiviEntityFieldMapper {
    * the primary email and phone in by default, and callers -- the Rules
    * user-create action among them -- read `email` off a Contact and got it.
    * API4 drops an unknown select silently, so those callers got nothing in
-   * every API4-routed mode. Recorded as F15 in docs/fable-51-review.md.
+   * every API4-routed mode.
    */
   private const array READ_FIELD_MAP = [
     'address' => [
@@ -245,8 +243,6 @@ class CiviEntityFieldMapper {
    * API3-compatible shape. `api4_native` returns before this point: its
    * contract is API4's shape, and there its base fields are multi-valued to
    * match.
-   *
-   * Recorded as B9 in docs/outstanding-punch-list.md.
    */
   private function toApi3SerializedShape(array $value, int $serializeType): array|string {
     try {
@@ -360,8 +356,6 @@ class CiviEntityFieldMapper {
    * @return array<string, string|null>
    *   Old name => API4 name, or NULL where the field has no API4 equivalent
    *   because CiviCRM Entity derived it rather than CiviCRM reporting it.
-   *
-   * @see docs/api4-native-mode.md
    */
   public function getLegacyRenames(string $entity, array $fieldNames): array {
     $entity = strtolower($entity);
@@ -422,11 +416,9 @@ class CiviEntityFieldMapper {
    *
    * CiviCRM turns such a field's empty value into 0 (CRM-3415) and stores the
    * list `\x010\x01`, which reads back as country 0, so it is cleared as a
-   * list of one empty item through API4, and not at all through API3 (punch
-   * list J13).
+   * list of one empty item through API4, and not at all through API3.
    *
    * @see \CRM_Core_BAO_CustomField::formatCustomField()
-   * @see docs/outstanding-punch-list.md
    */
   public static function isMultiValuePlaceField(string $fieldName): bool {
     if (!preg_match('/^custom_(\d+)$/', $fieldName, $matches)) {
@@ -516,7 +508,6 @@ class CiviEntityFieldMapper {
    *   to its name within the group.
    *
    * @see \Civi\Api4\Service\Spec\SpecGatherer::getCustomGroupFilters()
-   * @see docs/multi-record-custom-groups.md
    */
   public function getMultiRecordCustomGroups(string $entity): array {
     $definition = $this->capabilityRegistry->getDefinition($entity);

@@ -20,8 +20,6 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
    * custom field, option group or component changed. The `civicrm` module
    * invalidates that tag on flush where it carries the cache-invalidator
    * change; elsewhere nothing invalidates it, which is harmless.
-   *
-   * @see docs/fable-51-review.md F8
    */
   private const array METADATA_CACHE_TAGS = ['config:civicrm_entity.settings', 'civicrm'];
 
@@ -225,8 +223,6 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
       // question it was there to answer, "what does API4 say about this
       // field", is what `drush civicrm-entity:api-audit --fields` reports, on
       // demand rather than on every rebuild.
-      //
-      // @see docs/outstanding-punch-list.md B7
       return $this->api3Client->getFields($entity, $action);
     }
     catch (\Throwable $throwable) {
@@ -242,8 +238,6 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
     // render, once per loaded entity of a bundled type, and once per
     // pseudoconstant field on every validate. Under API4 each answer cost two
     // uncached getFields round trips, measured at ten times API3's getoptions.
-    //
-    // @see docs/fable-51-review.md F7
     $memoKey = implode(':', [$this->capabilityRegistry->getMode(), strtolower($entity), $fieldName]);
     if (array_key_exists($memoKey, $this->optionsMemo)) {
       return $this->optionsMemo[$memoKey];
@@ -305,7 +299,7 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
       // medium_id, location and duration on CiviCRM 6.16.5). The `get` list
       // alone did not carry them, so an option lookup for a field that was a
       // base field threw "has no API4 option metadata" while a form was being
-      // built (upgrade-test finding F-UT24). Both lists count.
+      // built. Both lists count.
       $names = array_values(array_unique([
         ...array_keys($this->api4Client->getFields($entity, 'get')),
         ...array_keys($this->api4Client->getFields($entity, 'create')),
@@ -486,8 +480,6 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
    * pre-flight uniqueness query on every validate call, rather than one on the
    * path where a save has already failed. It makes the error land on the right
    * field.
-   *
-   * Recorded as B3 in docs/outstanding-punch-list.md.
    *
    * @return string[]
    *   Stable CE field names, empty if this was not a duplicate-key failure.

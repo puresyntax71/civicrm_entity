@@ -22,8 +22,6 @@ use PHPUnit\Framework\Attributes\Group;
  * asserts the mapping end to end, because every part of it -- the MySQL error
  * code, the message format, the DAO's index metadata -- belongs to something
  * outside this module and could change under it.
- *
- * Recorded as B3 in docs/outstanding-punch-list.md.
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
@@ -39,8 +37,8 @@ final class DuplicateKeyErrorTest extends CivicrmEntityTestBase {
    */
   public function testDuplicateUniqueKeyIsAttributedToItsField(): void {
     // Campaign has the unique key this probes (civicrm_campaign.UI_name), and
-    // a fresh kernel install has CiviCampaign off; since F23 the gateway
-    // refuses to write an entity whose component is disabled, in every mode.
+    // a fresh kernel install has CiviCampaign off, and the gateway refuses
+    // to write an entity whose component is disabled, in every mode.
     $this->enableComponent('CiviCampaign', 'campaign', 'Campaign');
     $gateway = $this->container->get('civicrm_entity.gateway');
     $values = [

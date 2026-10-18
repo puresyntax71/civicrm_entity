@@ -405,8 +405,6 @@ class CivicrmEntitySettings extends ConfigFormBase {
    *
    * Deliberately a warning rather than a form error: the choice is a
    * legitimate one, it just should not be made by accident.
-   *
-   * @see docs/api4-native-mode.md
    */
   private function warnOnBackendChange(string $previous, string $selected): void {
     $native = CiviEntityCapabilityRegistryInterface::MODE_API4_NATIVE;

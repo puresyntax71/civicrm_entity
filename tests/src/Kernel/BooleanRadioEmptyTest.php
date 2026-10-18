@@ -16,7 +16,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests that a form keeps an empty Boolean Radio field empty (punch list J38).
+ * Tests that a form keeps an empty Boolean Radio field empty.
  *
  * CiviCRM shows a Boolean Radio custom field as Yes/No radios that can be
  * cleared, so an empty value stays empty. Its Drupal widget was a checkbox,

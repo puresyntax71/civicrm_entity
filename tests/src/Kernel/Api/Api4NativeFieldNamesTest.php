@@ -21,7 +21,6 @@ use PHPUnit\Framework\Attributes\Group;
  * the one thing it must *not* rename.
  *
  * @see \Drupal\Tests\civicrm_entity\Kernel\Api\BaseFieldParityTest
- * @see docs/api4-native-mode.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
@@ -143,8 +142,7 @@ final class Api4NativeFieldNamesTest extends CivicrmEntityTestBase {
    *
    * Contribution's label key is `contribution_source`, which native spells
    * `source`. Left untranslated, ContentEntityBase::label() fatalled on the
-   * missing field definition wherever a contribution's label was rendered
-   * (upgrade-test finding F-UT29).
+   * missing field definition wherever a contribution's label was rendered.
    */
   public function testContributionLabelKeyUsesTheApi4Spelling(): void {
     $definition = $this->container->get('entity_type.manager')->getDefinition('civicrm_contribution');

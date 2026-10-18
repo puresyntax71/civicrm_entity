@@ -18,7 +18,6 @@ use Drupal\Core\Session\AccountInterface;
  * the custom fields of the entity a group extends (CivicrmEntityAccessHandler).
  *
  * @see \CRM_Core_Permission::customGroup()
- * @see docs/outstanding-punch-list.md J10
  */
 final class CustomGroupAccess {
 

@@ -16,7 +16,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 /**
- * Tests that a failed "Add Contact to Group" is reported (punch list J23).
+ * Tests that a failed "Add Contact to Group" is reported.
  *
  * Views Bulk Operations is optional and, at the time of writing, has no
  * Drupal 12 release; the run skips without it.

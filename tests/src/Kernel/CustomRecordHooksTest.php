@@ -12,7 +12,7 @@ use Drupal\civicrm_entity_record_hooks_test\Hook\RecordHooks;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests that record writes fire Drupal's entity hooks once (decision 7).
+ * Tests that record writes fire Drupal's entity hooks once.
  *
  * A record written in CiviCRM -- through API4, API3 or its own screens --
  * fires Drupal's hooks through CiviCRM's custom-data hooks; one written in

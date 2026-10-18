@@ -8,8 +8,7 @@
  * but leaves nine of the fifty-three that CiviCRM Entity registers empty, and
  * it creates custom groups without ever writing a custom value. Parity checks
  * run against those entity types compare empty result sets to empty result
- * sets, which is what `docs/outstanding-punch-list.md` A2, A3 and A4 record as
- * the gap in the evidence.
+ * sets, which leaves a gap in the evidence.
  *
  * This script fills them in through API4 so the fixture can be rebuilt from
  * scratch. It is idempotent: every step looks for its own marker first and
@@ -105,7 +104,7 @@ $extensionOn = static fn(string $key): bool => \CRM_Extension_System::singleton(
 if ($extensionOn('civigrant')) {
   // -- Grant types -----------------------------------------------------------
   // The civigrant extension ships the grant_type option group with no values,
-  // so a live Grant could never be created on this site. Punch list A4.
+  // so a live Grant could never be created on this site.
   echo "\ngrant_type options\n";
   $grantTypes = $options('grant_type');
   if (!$grantTypes) {
@@ -330,8 +329,6 @@ if ($existing === 0) {
   // stores the name verbatim and CiviCRM then cannot resolve the mapping, so
   // the reminder never fires. This goes through Civi's API directly rather
   // than CE's gateway, so it does not get CE's adapter for that.
-  //
-  // @see docs/outstanding-punch-list.md B10
   $activityMapping = 1;
   foreach (\CRM_Core_BAO_ActionSchedule::getMappings() as $key => $mapping) {
     if ($mapping->getName() === 'activity_type') {
@@ -471,7 +468,7 @@ else {
 
 // -- Custom data -----------------------------------------------------------
 // Two shapes matter to CiviCRM Entity and neither exists in the generated
-// data: a multi-record group (punch list A3) and the reference/rich-text
+// data: a multi-record group and the reference/rich-text
 // field types the Drupal field widgets special-case.
 echo "\ncustom data\n";
 
@@ -499,8 +496,8 @@ $ensureGroup = static function (string $name, array $values, array $fields) use 
 };
 
 // The multi-record group. CustomValue reads and writes route through
-// Custom_<name> in API4 and through a repeated-record shape in API3, which is
-// the divergence A3 asks to exercise against real rows.
+// Custom_<name> in API4 and through a repeated-record shape in API3, a
+// divergence worth exercising against real rows.
 $ensureGroup(
   'CeSampleMulti',
   [
@@ -608,8 +605,8 @@ else {
 
 // A single-record group is not its own API4 entity: its fields hang off the
 // entity it extends, addressed as <group>.<field>. Only multi-record groups
-// get a Custom_<name> entity of their own, which is the shape difference A3
-// is about.
+// get a Custom_<name> entity of their own, which is the shape difference
+// between the two.
 $singleRows = (int) Contact::get(FALSE)
   ->selectRowCount()
   ->addWhere('CeSampleSingle.ce_text', 'IS NOT EMPTY')

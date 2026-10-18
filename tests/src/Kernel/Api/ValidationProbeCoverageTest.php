@@ -27,11 +27,9 @@ use PHPUnit\Framework\Attributes\Group;
  * keep running against actions that no longer validate before writing, and a
  * "validation" call would start persisting records.
  *
- * So this measures the set rather than trusting the note in the punch list.
+ * So this measures the set rather than trusting a list kept by hand.
  * A CiviCRM upgrade that moves an entity in or out of it fails here, with the
  * class that caused it named.
- *
- * Recorded as B2 and B4 in docs/outstanding-punch-list.md.
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

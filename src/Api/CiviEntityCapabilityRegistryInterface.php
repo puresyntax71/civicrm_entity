@@ -35,8 +35,6 @@ interface CiviEntityCapabilityRegistryInterface {
    * out of this mode changes Drupal base-field identity.
    *
    * New installations are configured with this mode; upgraded sites are not.
-   *
-   * @see docs/api4-native-mode.md
    */
   public const string MODE_API4_NATIVE = 'api4_native';
 
@@ -87,8 +85,6 @@ interface CiviEntityCapabilityRegistryInterface {
    *   name. Otherwise `id`, `name`, `api4` (`Custom_<name>` as CiviCRM spells
    *   it), `title`, `table_name`, `extends`, `max_multiple`, and `fields`,
    *   which maps each active field's `custom_N` to its name within the group.
-   *
-   * @see docs/multi-record-phase-2-plan.md
    */
   public function getCustomRecordGroup(string $entity): ?array;
 
@@ -167,8 +163,6 @@ interface CiviEntityCapabilityRegistryInterface {
    * Whether the configured mode presents API4 field names and types directly.
    *
    * Native mode also refuses to fall back to API3.
-   *
-   * @see docs/api4-native-mode.md
    */
   public function isApi4Native(): bool;
 

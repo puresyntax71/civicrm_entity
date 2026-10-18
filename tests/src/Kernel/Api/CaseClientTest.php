@@ -24,8 +24,6 @@ use PHPUnit\Framework\Attributes\Group;
  * In `api4_native` the field was also a plain string, because API4 types the
  * `Extra` field as `Array`; the normalizer now reads a bridge-backed foreign
  * key list as a multi-valued integer reference.
- *
- * @see docs/fable-51-review.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

@@ -12,8 +12,6 @@ use Civi\Core\Container;
  * reads -- CRM_Utils_Type codes and the keys around them -- not API3 field
  * names. In `api4_native` this still runs: the shape is what
  * FieldDefinitionProvider consumes, and only the names differ.
- *
- * @see docs/api4-native-mode.md
  */
 class Api4MetadataNormalizer {
 
@@ -31,7 +29,6 @@ class Api4MetadataNormalizer {
    * the removed strict backend silently dropped every custom field on the site.
    *
    * @see \Civi\Api4\Service\Spec\CustomFieldSpec
-   * @see docs/remove-manifest-auto-api3-fields.md
    */
   private const array STORED_FIELD_TYPES = ['Field', 'Custom'];
 
@@ -119,8 +116,6 @@ class Api4MetadataNormalizer {
       // and tells them which shape the column holds: FieldDefinitionProvider
       // needs to know a list-like serialization from an associative one before
       // it can make the field multi-valued.
-      //
-      // @see docs/outstanding-punch-list.md B9
       $normalized['serialize'] = (int) $field['serialize'];
     }
     return $normalized;
@@ -148,8 +143,6 @@ class Api4MetadataNormalizer {
    *
    * A read-only `Extra` stays rejected: a base field that cannot be written is
    * a display artefact rather than schema.
-   *
-   * @see docs/api4-native-mode.md
    */
   public function isNativeStoredField(array $field): bool {
     $type = $field['type'] ?? 'Field';

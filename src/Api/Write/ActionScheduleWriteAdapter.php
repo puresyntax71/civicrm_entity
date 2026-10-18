@@ -44,8 +44,6 @@ class ActionScheduleWriteAdapter extends Api4WriteAdapterBase {
    * CRM_Core_BAO_ActionSchedule::getMapping('activity_type') returns NULL, so
    * every consumer of the mapping -- including the cron job that sends the
    * reminders -- skips the record silently.
-   *
-   * Recorded as B10 in docs/outstanding-punch-list.md.
    */
   private function prepareActionScheduleValues(array $params): array {
     if (!isset($params['mapping_id']) || $params['mapping_id'] === '') {

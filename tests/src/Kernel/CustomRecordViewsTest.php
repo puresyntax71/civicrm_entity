@@ -23,8 +23,6 @@ use PHPUnit\Framework\Attributes\Group;
  * mapped to the group's table when the query is built. The group's table keeps
  * the description its parent gives it, which Views built on 4.0.x rely on:
  * Views gives a handler the entity type of the handler's own table.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
@@ -75,8 +73,8 @@ final class CustomRecordViewsTest extends CivicrmEntityTestBase {
     parent::setUp();
     $this->installConfig(['views']);
     $this->config('civicrm_entity.settings')->set('check_permissions', FALSE)->save();
-    // A custom field's column shows only to whom its group is open (punch
-    // list J10); CiviCRM's install grants all custom data to every visitor.
+    // A custom field's column shows only to whom its group is open;
+    // CiviCRM's install grants all custom data to every visitor.
     $this->installEntitySchema('user');
     $this->createUser([], 'placeholder');
     $this->setCurrentUser($this->createUser(['view all contacts', 'access all custom data']));
@@ -226,7 +224,7 @@ final class CustomRecordViewsTest extends CivicrmEntityTestBase {
    * A record View shows, filters and contextually filters a list column.
    *
    * A CheckBox field is a multi-value field with custom storage on a record
-   * type, which core's Views data skips (punch list J2).
+   * type, which core's Views data skips.
    */
   #[DataProvider('modeProvider')]
   public function testListColumn(string $mode): void {
@@ -415,9 +413,8 @@ final class CustomRecordViewsTest extends CivicrmEntityTestBase {
   /**
    * A record View leaves out the columns of a group the user may not see.
    *
-   * Views lists the rows without asking the records' access (punch list
-   * J24); it asks each column's field access, which follows the group's rule
-   * (J10).
+   * Views lists the rows without asking the records' access; it asks each
+   * column's field access, which follows the group's rule.
    */
   public function testColumnsFollowTheGroupRule(): void {
     $this->switchMode('api4_native');

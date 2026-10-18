@@ -20,8 +20,6 @@ use PHPUnit\Framework\Attributes\Group;
  * `api4_native` these fields were not base fields at all, and in `auto` they
  * were declared from API3 metadata but loaded empty. Both modes now list every
  * record's value, read-only. `api3` keeps 4.0.x's single value.
- *
- * @see docs/multi-record-custom-groups.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
@@ -314,8 +312,6 @@ final class MultiRecordCustomFieldTest extends CivicrmEntityTestBase {
    * custom_N, which CiviCRM stores as a new record for a multi-record group.
    * Kept by decision: api3 stays 4.0.x. This test records the behaviour so a
    * change to it is noticed, not because it is wanted.
-   *
-   * @see docs/multi-record-custom-groups.md
    */
   public function testApi3SaveStillAddsRecord(): void {
     $this->switchMode('api3');

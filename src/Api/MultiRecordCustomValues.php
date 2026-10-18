@@ -15,7 +15,6 @@ use Psr\Log\LoggerInterface;
  * listing of fifty contacts at one query per group rather than fifty.
  *
  * @see \Drupal\civicrm_entity\CiviEntityStorage::loadFromCivicrm()
- * @see docs/multi-record-custom-groups.md
  */
 class MultiRecordCustomValues {
 

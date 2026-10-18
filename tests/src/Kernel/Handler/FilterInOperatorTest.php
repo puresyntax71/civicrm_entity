@@ -153,7 +153,7 @@ final class FilterInOperatorTest extends KernelHandlerTestBase {
 
     // Contacts with no value hold neither, as for a multi-value Drupal field:
     // Jane Doe, and the organizations, which the Individual group does not
-    // extend. SQL's NOT used to leave them out (punch list J2).
+    // extend. SQL's NOT used to leave them out.
     $expected_result = [
       [
         'display_name' => 'Default Organization',

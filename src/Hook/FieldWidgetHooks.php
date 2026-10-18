@@ -28,10 +28,10 @@ final class FieldWidgetHooks {
   /**
    * Implements hook_field_widget_single_element_WIDGET_TYPE_form_alter().
    *
-   * Keeps an empty Boolean Radio custom field empty under a checkbox (punch
-   * list J38). CiviCRM keeps such a value apart from No, but a checkbox
-   * submits 0 unticked: saving a form unchanged stored No over every empty
-   * value, and added a row to the group's table for an entity that had none.
+   * Keeps an empty Boolean Radio custom field empty under a checkbox.
+   * CiviCRM keeps such a value apart from No, but a checkbox submits 0
+   * unticked: saving a form unchanged stored No over every empty value, and
+   * added a row to the group's table for an entity that had none.
    * The field's default widget is radios now, but a display saved before
    * keeps the checkbox. There, an unticked box over an empty value submits
    * nothing; a stored value can still be unticked to No.
@@ -66,11 +66,11 @@ final class FieldWidgetHooks {
    * Implements hook_field_widget_single_element_WIDGET_TYPE_form_alter().
    *
    * Edits as HTML a CiviCRM value holding markup its text editor would
-   * remove (punch list J39). CiviCRM shows whatever HTML it holds, and an
-   * editor drops what its format does not allow as it loads a value, so a
-   * save removed that markup from CiviCRM. Through the module's widget, which
-   * offers one format, that was so for a save unchanged too: core keeps an
-   * unchanged value only where it offers a choice of formats.
+   * remove. CiviCRM shows whatever HTML it holds, and an editor drops what
+   * its format does not allow as it loads a value, so a save removed that
+   * markup from CiviCRM. Through the module's widget, which offers one
+   * format, that was so for a save unchanged too: core keeps an unchanged
+   * value only where it offers a choice of formats.
    */
   #[Hook('field_widget_single_element_civicrm_entity_textarea_form_alter')]
   #[Hook('field_widget_single_element_text_textarea_form_alter')]

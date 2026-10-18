@@ -64,7 +64,7 @@ class CivicrmEntityForm extends ContentEntityForm {
    * If this CiviCRM Entity type supports bundles, we hijack the loaded entity
    * form display to be one for the root entity, not the bundle: the root's
    * display for this form's mode, or its default display when that one is
-   * missing or disabled, as core falls back (punch list J22).
+   * missing or disabled, as core falls back.
    *
    * @see \Drupal\Core\Entity\Entity\EntityFormDisplay::collectRenderDisplay()
    */

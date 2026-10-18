@@ -18,8 +18,6 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Switches api_backend for the duration of the run and restores it, so it
  * changes site configuration while it works. It is a verification tool for a
  * fixture, not something to point at production.
- *
- * @see docs/outstanding-punch-list.md A2, A3, A4
  */
 #[AsCommand(
   name: 'civicrm-entity:parity',

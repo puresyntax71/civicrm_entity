@@ -32,8 +32,8 @@ class CivicrmEntity extends ContentEntity {
    *
    * With civicrm_entity_bundles, an event's or an activity's bundle is
    * computed, not a column, so a datasource limited to some bundles lists
-   * its IDs through the entity query, which reads the bundle (punch list
-   * J19). Search API takes the same path for `disable_db_tracking`.
+   * its IDs through the entity query, which reads the bundle. Search API
+   * takes the same path for `disable_db_tracking`.
    *
    * @see \Drupal\civicrm_entity\Entity\Query\CiviCRM\Query::bundleParameter()
    */

@@ -32,7 +32,6 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
  * @see \CRM_Core_BAO_CustomValueTable::create()
  * @see \CRM_Core_BAO_CustomValue::deleteCustomValue()
  * @see \Drupal\civicrm_entity\EventSubscriber\CiviCrmEventSubscriber
- * @see docs/multi-record-phase-2-plan.md
  */
 final class CustomRecordHookSubscriber implements EventSubscriberInterface {
 

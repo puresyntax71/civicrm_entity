@@ -256,8 +256,6 @@ final class CacheInvalidator implements CacheInvalidatorInterface {
    * gone. So every stored record of the group is discarded -- a group's
    * records are rarely written next to how often they are read -- and the
    * tags of the parent's remaining records are invalidated.
-   *
-   * @see docs/multi-record-phase-2-plan.md
    */
   private function invalidateRecords(int|string $custom_group_id, int|string $entity_id): void {
     foreach (SupportedEntities::getInfo() as $record_type_id => $info) {

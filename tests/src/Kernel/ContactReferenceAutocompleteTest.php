@@ -19,9 +19,9 @@ use PHPUnit\Framework\Attributes\Group;
  * to a contact, not only the ContactReference custom fields where it was
  * noticed.
  *
- * It must also offer contacts only to whoever may view them (punch list J8):
- * the autocomplete route checks nothing but its selection key, which any form
- * with the widget hands out.
+ * It must also offer contacts only to whoever may view them: the autocomplete
+ * route checks nothing but its selection key, which any form with the widget
+ * hands out.
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

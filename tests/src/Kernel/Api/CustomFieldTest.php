@@ -182,9 +182,6 @@ final class CustomFieldTest extends CivicrmEntityTestBase {
    *
    * The is_required assertion checks that API4 native metadata preserves
    * requiredness without a separate structural overlay.
-   *
-   * @see docs/remove-manifest-auto-api3-fields.md
-   * @see docs/api4-native-mode.md
    */
   public function testCustomFieldBecomesBaseField(): void {
     $this->inEveryBackendMode(function (string $mode): void {
@@ -225,8 +222,6 @@ final class CustomFieldTest extends CivicrmEntityTestBase {
    * `api4_native` is included deliberately. It is the one mode that renames
    * fields, and custom fields are the one thing it must not rename: API4
    * spells them GroupName.FieldName, and a dot cannot be a Drupal field name.
-   *
-   * @see docs/api4-native-mode.md
    */
   private function inEveryBackendMode(callable $assertions): void {
     foreach (['api3', 'auto', 'api4_native'] as $mode) {
@@ -246,8 +241,6 @@ final class CustomFieldTest extends CivicrmEntityTestBase {
    * api4_native and the since-removed api4_strict, leaving it to API3 in auto.
    * It now reads
    * Group.Field from the extended entity and presents API3's shape.
-   *
-   * @see docs/fable-51-review.md
    */
   public function testSingleRecordCustomValuesInEveryMode(): void {
     $contactId = $this->createContact();
@@ -271,8 +264,6 @@ final class CustomFieldTest extends CivicrmEntityTestBase {
 
   /**
    * A single-record group is written through CustomValue in every mode.
-   *
-   * @see docs/fable-51-review.md
    */
   public function testSingleRecordCustomValueWritesInEveryMode(): void {
     $contactId = $this->createContact();
@@ -300,9 +291,8 @@ final class CustomFieldTest extends CivicrmEntityTestBase {
    * The gateway caches field metadata persistently. Until 2026-09-02 nothing
    * on an unpatched site invalidated that cache when CiviCRM's own schema
    * changed, so a custom field added in CiviCRM's UI reached the validator only
-   * after a Drupal cache rebuild (punch list C5). hook_civicrm_post() now drops
-   * the metadata tag for CustomGroup and CustomField changes. Recorded as F18
-   * in docs/fable-51-review.md.
+   * after a Drupal cache rebuild. hook_civicrm_post() now drops the metadata
+   * tag for CustomGroup and CustomField changes.
    */
   public function testCustomFieldCreationInvalidatesFieldMetadata(): void {
     $api = $this->container->get('civicrm_entity.api');

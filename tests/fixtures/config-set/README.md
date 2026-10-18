@@ -4,9 +4,7 @@ A reusable, CiviCRM-Entity-specific set of Drupal configuration — Views, form
 and view displays, bundle-scoped displays and fields, base-field overrides, two
 Rules reactions, a Search API index — generated on a **4.0.8** site and used to
 measure what a 5.0.x upgrade and an `api_backend` change do to configuration a
-real site already has. The methodology it belongs to is
-`docs/upgrade-test-d11-4x-to-5x.md` in the project's docs repository; the
-orchestration that drives it is `scripts/upgrade-test/`.
+real site already has.
 
 It is not a site export. Only objects whose names start with one of these
 prefixes belong to it (`lib.php`, `ce_set_prefixes()`):
@@ -84,14 +82,10 @@ CiviCampaign are skipped when the component is off.
 
 ## Importing on another site
 
-```bash
-scripts/upgrade-test/import-config-set.sh [--set=DIR] [--site]
-```
-
-which is: enable the dependencies (and, on 5.0.x, the split submodules),
+Enable the dependencies (and, on 5.0.x, the split submodules), then run
 `apply-settings.php -- <set>/settings/civicrm_entity.settings.yml`, `drush cr`
 (exposing entity types rebuilds the container), `drush config:import --partial
---source=<set>/portable -y`, optionally `--source=<set>/site`, `drush cr`.
+--source=<set>/portable -y`, optionally `--source=<set>/site`, and `drush cr`.
 
 `civicrm_entity.settings` is deliberately **not** in `portable/`. A partial
 import replaces a simple-config object whole, which on a 5.0.x site would erase

@@ -92,7 +92,7 @@ class CivicrmEntityTest extends TestCase {
   }
 
   /**
-   * A field emptied since the entity was loaded is sent as a clear (J13).
+   * A field emptied since the entity was loaded is sent as a clear.
    *
    * @covers ::civicrmApiNormalize
    */
@@ -147,7 +147,7 @@ class CivicrmEntityTest extends TestCase {
   }
 
   /**
-   * A boolean goes to CiviCRM as 0 or 1 (J38).
+   * A boolean goes to CiviCRM as 0 or 1.
    *
    * API3 stores FALSE as NULL, and an unticked box submitted programmatically,
    * or set through the entity API, is FALSE: a stored No became empty.
@@ -160,7 +160,7 @@ class CivicrmEntityTest extends TestCase {
   }
 
   /**
-   * A boolean API3 read as '' held nothing, so it is not cleared (J38).
+   * A boolean API3 read as '' held nothing, so it is not cleared.
    *
    * API3 reads an empty value as '', which BooleanItem does not count as
    * empty. Sent as a clear, CiviCRM added a row to the group's table.

@@ -70,8 +70,8 @@ class CivicrmEntityStorageSchema extends SqlContentEntityStorageSchema {
    *
    * A base field is a column CiviCRM owns, or no column at all, so its schema
    * is CiviCRM's business. The SQL parent would add the column to CiviCRM's
-   * table (upgrade-test finding F-UT13). A configurable field still gets the
-   * dedicated table Drupal keeps for it.
+   * table. A configurable field still gets the dedicated table Drupal keeps
+   * for it.
    */
   public function onFieldStorageDefinitionCreate(FieldStorageDefinitionInterface $storage_definition) {
     if (!$storage_definition->isBaseField()) {

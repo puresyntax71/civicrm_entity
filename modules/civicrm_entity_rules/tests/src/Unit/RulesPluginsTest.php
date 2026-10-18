@@ -28,7 +28,7 @@ use PHPUnit\Framework\TestCase;
 final class RulesPluginsTest extends TestCase {
 
   /**
-   * The username filters apply to contacts, and only to contacts (J21).
+   * The username filters apply to contacts, and only to contacts.
    */
   #[DataProvider('filterProvider')]
   public function testUsernameFiltersApplyToContacts(string $class): void {
@@ -50,7 +50,7 @@ final class RulesPluginsTest extends TestCase {
   }
 
   /**
-   * Each action provides only the values its definition declares (J20).
+   * Each action provides only the values its definition declares.
    *
    * Rules throws a ContextException for any other, after the action has done
    * its work.

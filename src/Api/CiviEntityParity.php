@@ -17,9 +17,6 @@ use Drupal\Core\Config\ConfigFactoryInterface;
  * `api_backend` in configuration, because that is the only input to
  * CiviEntityCapabilityRegistry::getMode(). The original value is always
  * restored, including on failure.
- *
- * @see docs/parity-fixture-and-harness.md
- * @see docs/outstanding-punch-list.md A2, A3, A4
  */
 class CiviEntityParity {
 
@@ -73,8 +70,6 @@ class CiviEntityParity {
    * One entry is not API3's fault and is marked as an open defect. Remove an
    * entry when it stops reproducing; a new difference outside this list is a
    * regression and fails the run.
-   *
-   * @see docs/fable-51-review.md
    */
   private const KNOWN_API3_READ_DIFFERENCES = [
     'address' => [
@@ -333,10 +328,10 @@ class CiviEntityParity {
         $rows[$ceType] = $row;
       }
       // CustomValue is not one of the 53 registered entity types, so the loop
-      // above never reaches it, and its write path is the one B11 added. Give
+      // above never reaches it, and it has an API4 write path of its own. Give
       // it a row of its own rather than leave the only caller of
       // Api4EntityClient::saveCustomValues() unexercised -- one row per group
-      // kind, because the two take different API4 paths (F14).
+      // kind, because the two take different API4 paths.
       if ($entities === NULL) {
         $customTargets = [
           'CustomValue (multi-record)' => $this->customFieldTarget(TRUE),
@@ -768,7 +763,7 @@ class CiviEntityParity {
    * the mode name alone, an auto-versus-native run reported every one of them
    * as a fresh mismatch: Contribution's empty `financial_type_id`, Contact's
    * `*_display` greetings, Participant's `fee_level`, Mailing's
-   * `template_options` (F-UT24).
+   * `template_options`.
    *
    * @param string $civiEntity
    *   The CiviCRM entity name.
@@ -779,8 +774,6 @@ class CiviEntityParity {
    *
    * @return array<string, array{predicate: string, reason: string, api3_side: string}>
    *   Field name => bounded exception, empty unless a side executed on API3.
-   *
-   * @see docs/upgrade-test-d11-4x-to-5x.md
    */
   private function knownDifferences(string $civiEntity, string $baselineBackend, string $modeBackend): array {
     $api3 = CiviEntityCapabilityRegistryInterface::API3;
@@ -821,10 +814,9 @@ class CiviEntityParity {
    * API3 degenerate into a contact query. That is a routing answer about the
    * site's CiviCRM, not a parity failure, so asking first keeps it out of the
    * error count and the exit code -- a site with CiviPledge off was failing
-   * every parity run on Pledge and Pledge Payment (F-UT15).
+   * every parity run on Pledge and Pledge Payment.
    *
    * @see \Drupal\civicrm_entity\Api\CiviEntityApiGateway::requireBackend()
-   * @see docs/upgrade-test-d11-4x-to-5x.md
    */
   private function providerUnavailableReason(string $civiEntity): ?string {
     try {
@@ -920,7 +912,7 @@ class CiviEntityParity {
    * its own base fields and does not carry the value under another spelling.
    * That is the shape of the defect the frozen manifest once caused -- 166
    * read fields silently blank -- which this pass then reported as a match
-   * with a key-difference footnote. Recorded as F4 in docs/fable-51-review.md.
+   * with a key-difference footnote.
    *
    * @param array $baseline
    *   Records from the baseline mode, keyed by ID.
@@ -1039,8 +1031,6 @@ class CiviEntityParity {
    * that -- the same members, one side joined by a CiviCRM separator -- is
    * not a parity failure between those two contracts. It still is between two
    * compatibility modes, which is why the caller has to opt in.
-   *
-   * Recorded as B9 in docs/outstanding-punch-list.md.
    */
   private function isSerializedShapeDifference(mixed $a, mixed $b): bool {
     [$list, $scalar] = is_array($a) ? [$a, $b] : [$b, $a];

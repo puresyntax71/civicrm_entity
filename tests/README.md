@@ -152,8 +152,6 @@ available. Its behaviour is pinned separately by
 of `CustomFieldTest`, because custom fields must retain their `custom_N` names.
 All three modes use the manifest when live metadata cannot answer.
 
-See `docs/api4-native-mode.md`.
-
 Against a running site the same ground is covered by:
 
 ```bash

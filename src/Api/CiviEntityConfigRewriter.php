@@ -34,7 +34,6 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
  * It deliberately does not touch `field.field.*`, whose names are Drupal's own
  * (`field_*`) and unaffected by any of this.
  *
- * @see docs/api4-native-mode.md
  * @see \Drupal\civicrm_entity\Api\CiviEntityAudit::getUnknownConfigurationFields()
  */
 class CiviEntityConfigRewriter {
@@ -58,7 +57,6 @@ class CiviEntityConfigRewriter {
    * cannot boot.
    *
    * @see civicrm_entity_post_update_5001_rename_activity_contact_views_filters()
-   * @see docs/upgrade-test-d11-4x-to-5x.md
    */
   public const array STATIC_RENAMES = [
     'civicrm_activity' => [

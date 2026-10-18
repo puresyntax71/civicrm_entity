@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests the settings of the module's widget and formatters (punch list J34).
+ * Tests the settings of the module's widget and formatters.
  *
  * A long text field put CiviCRM's row count beside its widget's settings,
  * where no widget read it and no configuration schema allowed it, and neither

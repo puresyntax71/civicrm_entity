@@ -73,7 +73,7 @@ class CivicrmContactAddToGroup extends ViewsBulkOperationsActionBase implements 
           '@group' => $this->fetchGroupTitle($this->configuration['selected_group']),
         ]));
       }
-      // A failure was silent (punch list J23).
+      // A failure used to pass silently: it is logged and shown now.
       catch (\Exception $e) {
         $this->logger->error('Could not add contact @id to group @group: @message', [
           '@id' => $entity->id(),

@@ -18,7 +18,6 @@ use PHPUnit\Framework\Attributes\Group;
  * booted it, so the test checks the order of the calls instead.
  *
  * @see \Drupal\civicrm_entity\Entity\CivicrmEntity::baseFieldDefinitions()
- * @see docs/outstanding-punch-list.md (I8)
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

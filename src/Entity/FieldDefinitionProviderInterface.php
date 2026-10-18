@@ -27,8 +27,6 @@ interface FieldDefinitionProviderInterface {
    *   The definition getBaseFieldDefinition() built for the field.
    * @param string $group_name
    *   The name of the field's custom group.
-   *
-   * @see docs/multi-record-custom-groups.md
    */
   public function applyMultiRecordContract(BaseFieldDefinition $field, string $group_name): void;
 

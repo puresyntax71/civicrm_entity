@@ -22,8 +22,8 @@ function civicrm_entity_install($is_syncing) {
   );
 
   // Rich text from CiviCRM is HTML, which the fallback format shows as tags,
-  // so a new site renders it through Basic HTML where there is one (punch
-  // list J6). One installed from configuration has its setting already.
+  // so a new site renders it through Basic HTML where there is one. One
+  // installed from configuration has its setting already.
   if (!$is_syncing && isset(\Drupal::service(FilterFormatRepositoryInterface::class)->getAllFormats()['basic_html'])) {
     \Drupal::configFactory()->getEditable('civicrm_entity.settings')
       ->set('filter_format', 'basic_html')

@@ -37,8 +37,6 @@ class ActivityContactRecord extends NumericFilter {
    * 'assignee_id' and 'target_id' until 2026-08-30, which matched no base
    * field in any backend mode.
    *
-   * @see docs/outstanding-punch-list.md B1
-   *
    * The actual API call is:
    *
    * @code

@@ -74,8 +74,6 @@ class Api3EntityClient implements CiviEntityClientInterface {
    * unique spellings and never saw either. Restoring that here covers every
    * caller, and mapUniqueNames() puts the answer back under the plain name.
    *
-   * Recorded as F21 in docs/fable-51-review.md.
-   *
    * @return array<string, string>
    *   Plain name => unique spelling, for the names that differ; empty when no
    *   `return` list was given.

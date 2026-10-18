@@ -10,7 +10,6 @@ namespace Drupal\civicrm_entity\Entity;
  * carries the group's description as `civicrm_custom_record`.
  *
  * @see \Drupal\civicrm_entity\CustomRecord\CustomRecordTypeRegistry
- * @see docs/multi-record-phase-2-plan.md
  */
 class CivicrmCustomRecord extends CivicrmEntity {
 

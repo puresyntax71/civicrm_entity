@@ -14,8 +14,8 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * West of UTC, a date-only value was moved into the site's timezone on the
  * way to CiviCRM, which sent the day before: every Drupal save of a contact
- * moved its birth date back a day (punch list I4). A date and time is an
- * instant, and is still converted.
+ * moved its birth date back a day. A date and time is an instant, and is
+ * still converted.
  *
  * @see \Drupal\civicrm_entity\Entity\CivicrmEntity::civicrmApiNormalize()
  */

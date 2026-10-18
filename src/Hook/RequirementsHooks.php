@@ -126,8 +126,7 @@ class RequirementsHooks {
     }
 
     // Configuration naming a multi-record group's record type which no longer
-    // exists is kept rather than deleted (decision 4 in
-    // docs/multi-record-custom-groups.md), so it has to be pointed out.
+    // exists is kept rather than deleted, so it has to be pointed out.
     if ($orphaned = $this->customRecordTypeSynchronizer?->getOrphanedConfiguration()) {
       $requirements['civicrm_entity_custom_record_orphans'] = [
         'title' => $this->t('CiviCRM Entity custom record types'),
@@ -143,9 +142,9 @@ class RequirementsHooks {
       ];
     }
 
-    // A new site renders rich text through Basic HTML where there is one (punch
-    // list J6). One upgraded from 4.0.x keeps the setting it had, and the
-    // fallback format may show the HTML as tags.
+    // A new site renders rich text through Basic HTML where there is one. One
+    // upgraded from 4.0.x keeps the setting it had, and the fallback format
+    // may show the HTML as tags.
     if (!$config->get('filter_format') && ($fallback = $this->getEscapingFallbackFormat())) {
       $requirements['civicrm_entity_filter_format'] = [
         'title' => $this->t('CiviCRM Entity text format'),

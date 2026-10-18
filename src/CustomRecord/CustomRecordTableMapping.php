@@ -14,8 +14,6 @@ use Drupal\Core\Field\FieldStorageDefinitionInterface;
  * for a field is the field's `column_name` (`label_7`), not its Drupal name
  * (`custom_7`). Views and the entity field handler's sorting and grouping ask
  * the table mapping for columns, so it has to know.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 class CustomRecordTableMapping extends DefaultTableMapping {
 

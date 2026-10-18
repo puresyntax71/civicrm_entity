@@ -855,8 +855,6 @@ final class SupportedEntities {
     // Each active multi-record custom group extending one of the types above
     // gets a type for its records, in the modes that have them. Added after
     // the locale tables: a record type is not translated per locale.
-    //
-    // @see docs/multi-record-phase-2-plan.md
     $record_types = \Drupal::service('civicrm_entity.custom_record_types')->getTypes(array_keys($civicrm_entity_info));
     foreach ($record_types as $entity_type => $record_type) {
       if (isset($civicrm_entity_info[$entity_type])) {

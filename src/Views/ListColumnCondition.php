@@ -12,12 +12,11 @@ use Drupal\Core\Database\Connection;
  * CiviCRM keeps a list in one column, in one of three forms:
  * `\x01a\x01b\x01` (bookend), `a\x01b` (trimmed) or `a,b` (comma). The value
  * tables' `utf8mb4_unicode_ci` collation gives `\x01` no weight, so a plain
- * comparison matches only a row holding the value alone (punch list J31).
+ * comparison matches only a row holding the value alone.
  * These conditions wrap the column in its separator and compare in binary
  * with `LIKE`, the value escaped, so each item is matched whole.
  *
  * @see \CRM_Core_DAO::serializeField()
- * @see docs/list-fields-in-views-plan.md
  */
 final class ListColumnCondition {
 

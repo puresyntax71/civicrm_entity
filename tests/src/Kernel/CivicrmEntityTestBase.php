@@ -125,9 +125,9 @@ abstract class CivicrmEntityTestBase extends KernelTestBase implements ServiceMo
   /**
    * Enables a CiviCRM component, failing loudly rather than carrying on.
    *
-   * A fresh kernel install enables only the default components, and since
-   * F23 the gateway refuses record operations on an entity whose component is
-   * off in every mode, so a test that writes such an entity has to enable the
+   * A fresh kernel install enables only the default components, and the
+   * gateway refuses record operations on an entity whose component is off in
+   * every mode, so a test that writes such an entity has to enable the
    * component first. CRM_Core_BAO_ConfigSetting::enableComponent() installs
    * the component's extension and flushes CiviCRM's caches through the
    * setting's post_change callback.

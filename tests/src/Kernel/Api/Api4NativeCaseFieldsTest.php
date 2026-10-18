@@ -25,7 +25,6 @@ use PHPUnit\Framework\Attributes\Group;
  * pay for it on every setUp().
  *
  * @see \Drupal\Tests\civicrm_entity\Kernel\Api\Api4NativeFieldNamesTest
- * @see docs/api4-native-mode.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
@@ -86,9 +85,9 @@ final class Api4NativeCaseFieldsTest extends CivicrmEntityTestBase {
    * `medium_id` reaches the base fields through API4's `create` field list,
    * where the writable `Extra` fields live; the gateway's membership check
    * consulted the `get` list alone, so building the Case form in api4_native
-   * on CiviCRM 6.16.5 threw "Field \"medium_id\" has no API4 option metadata"
-   * (upgrade-test finding F-UT24). The list may be empty when API4 carries no
-   * options for the field; it must be a list.
+   * on CiviCRM 6.16.5 threw "Field \"medium_id\" has no API4 option metadata".
+   * The list may be empty when API4 carries no options for the field; it must
+   * be a list.
    */
   public function testCaseExtraFieldOptionsDoNotThrow(): void {
     $options = $this->container->get('civicrm_entity.api')->getOptions('case', 'medium_id');

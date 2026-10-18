@@ -14,9 +14,8 @@ use PHPUnit\Framework\Attributes\Group;
  * keeps it out of the field storage definitions: otherwise enabling the
  * submodule runs core's shared-table schema install against CiviCRM's own
  * table, and Views gets filter, sort and argument handlers on a column that
- * does not exist (upgrade-test finding F-UT13, corrected 2026-09-08; see
- * docs/bundle-field-computed.md in ce-docs). `bundle` is deliberately absent
- * from Views data; Views filter on the type property instead.
+ * does not exist. `bundle` is deliberately absent from Views data; Views
+ * filter on the type property instead.
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

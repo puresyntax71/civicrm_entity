@@ -17,13 +17,13 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresMethod;
 
 /**
- * Tests that Search API tracks records and their parents (punch list J18).
+ * Tests that Search API tracks records and their parents.
  *
  * A record type's base table is a name Views maps to its group's table, so
  * Search API's direct SQL found no table to list its IDs from. And a parent's
  * multi-record fields list its records' values, so a record's change has to
  * queue the parent again. A datasource limited to some bundles of a bundled
- * type selected by a `bundle` column that does not exist (punch list J19).
+ * type selected by a `bundle` column that does not exist.
  *
  * Search API is an optional dependency, and the run skips without it. Its
  * test backend keeps what it indexes in state; its database backend is not

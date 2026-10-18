@@ -18,8 +18,6 @@ use PHPUnit\Framework\Attributes\Group;
  * Each active multi-record group extending a registered type has an entity
  * type for its records in `auto` and `api4_native`, named after the group and
  * following the type it extends.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

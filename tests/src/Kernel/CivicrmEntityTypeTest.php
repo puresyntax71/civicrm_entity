@@ -35,7 +35,7 @@ class CivicrmEntityTypeTest extends CivicrmEntityTestBase {
    *
    * Core links to entities by label and escapes the title as a string, so a
    * NULL label fatals every Views page and view display that links to the
-   * entity (upgrade-test finding F-UT9).
+   * entity.
    */
   public function testLabelFallsBackWhenTheLabelFieldIsEmpty(): void {
     $storage = $this->container->get('entity_type.manager')->getStorage('civicrm_event');

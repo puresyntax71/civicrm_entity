@@ -20,7 +20,7 @@ use Symfony\Component\Validator\ConstraintValidator;
  *
  * - A record's parent must be one the group extends: of the contact type, and
  *   of a sub-type or other grouping the group names, by the rules API4 uses
- *   to decide which custom groups apply to a record (decision 8).
+ *   to decide which custom groups apply to a record.
  * - A new record must not take its parent past the group's `max_multiple`.
  *   API4 enforces that only when it checks permissions, which this module
  *   does not by default.
@@ -28,7 +28,6 @@ use Symfony\Component\Validator\ConstraintValidator;
  *
  * @see \Civi\Api4\Service\Spec\SpecGatherer::getCustomGroupFilters()
  * @see \Civi\Api4\Event\Subscriber\CustomValueAccessSubscriber
- * @see docs/multi-record-phase-2-plan.md
  */
 final class CustomRecordConstraintValidator extends ConstraintValidator implements ContainerInjectionInterface {
 

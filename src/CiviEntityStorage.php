@@ -92,8 +92,6 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    * container, with that container's storage, still finds them.
    *
    * @var array<string, array{ids?: array<string, int>, creates?: list<array{pre: bool, held: string[]}>}>
-   *
-   * @see docs/hook-forwarding-i10-i11.md
    */
   protected static array $drupalWrites = [];
 

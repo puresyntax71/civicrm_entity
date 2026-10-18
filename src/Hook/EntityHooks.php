@@ -116,8 +116,7 @@ class EntityHooks implements LoggerAwareInterface {
       }
 
       // A multi-record group's records are enabled with the type the group
-      // extends, and offer the pages it offers (decision 6).
-      // @see docs/multi-record-custom-groups.md
+      // extends, and offer the pages it offers.
       $custom_record = $civicrm_entity_info['custom record'] ?? NULL;
       $settings_type_id = $custom_record['parent'] ?? $entity_type_id;
       $entity_class = $custom_record ? CivicrmCustomRecord::class : CivicrmEntity::class;
@@ -238,7 +237,7 @@ class EntityHooks implements LoggerAwareInterface {
    * Left as the API3 spelling, the entity type's label key named a field that
    * no longer existed, and ContentEntityBase::label() fatalled on the missing
    * definition whenever a contribution's label was rendered -- every Views
-   * field or display that referenced one (upgrade-test finding F-UT29).
+   * field or display that referenced one.
    */
   protected function labelKey(string $civicrm_entity_name, string $label_property): string {
     if ($this->capabilityRegistry === NULL || $this->fieldMapper === NULL || !$this->capabilityRegistry->isApi4Native()) {
@@ -281,10 +280,9 @@ class EntityHooks implements LoggerAwareInterface {
     // any case, and may already have been read earlier in this rebuild.
     $this->cacheInvalidator?->refreshMetadata();
 
-    // Record types follow CiviCRM's groups after a cache rebuild (decision 4
-    // in docs/multi-record-custom-groups.md): install the new, forget the
-    // vanished. Here rather than in a hook class of its own: Drupal 11.4
-    // refuses to invoke() a hook a module implements twice.
+    // Record types follow CiviCRM's groups after a cache rebuild: install the
+    // new, forget the vanished. Here rather than in a hook class of its own:
+    // Drupal 11.4 refuses to invoke() a hook a module implements twice.
     $this->customRecordTypeSynchronizer?->synchronize();
 
     $supported_entities = SupportedEntities::getInfo();

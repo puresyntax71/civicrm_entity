@@ -13,8 +13,6 @@ use PHPUnit\Framework\Attributes\Group;
  * API3's assignee_id and target_id, which are what Activity.create accepts and
  * are unrelated to the Views field names -- the two were conflated until
  * 2026-08-30.
- *
- * @see docs/outstanding-punch-list.md B1
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

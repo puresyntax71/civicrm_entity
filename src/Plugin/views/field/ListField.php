@@ -17,8 +17,6 @@ use Drupal\views\ViewExecutable;
  * per value needs a table with a row per value, as a Drupal multi-value field
  * has; CiviCRM's list has none, so the core field handler's per-value rows,
  * its click sorting and its aggregation do not apply.
- *
- * @see docs/list-fields-in-views-plan.md
  */
 #[ViewsField("civicrm_entity_list_field")]
 class ListField extends EntityField {

@@ -21,9 +21,8 @@ use Symfony\Component\Routing\Route;
  * its routes and Field UI's stay until the router is next rebuilt, and core
  * fails on them with the missing type. The router is not rebuilt for this:
  * CiviCRM dispatches civi.core.clearcache, which clears the definitions, on
- * every contact group save, and almost never with a type gone (punch list
- * J29). A type that comes back is installed and routed at the next cache
- * rebuild, as decided.
+ * every contact group save, and almost never with a type gone. A type that
+ * comes back is installed and routed at the next cache rebuild.
  *
  * Runs before parameter conversion, which would load the record through the
  * missing type's storage.

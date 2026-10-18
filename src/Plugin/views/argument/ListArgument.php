@@ -16,14 +16,13 @@ use Drupal\views\Plugin\views\query\Sql;
  *
  * Matches the argument against each item of the list, where core's string
  * and numeric arguments compared the whole column and found only rows holding
- * that one item (punch list J32). With "Allow multiple values", `a+b` asks for
- * any of the items and `a,b` for all of them. "Exclude" asks for the opposite,
- * which an empty list passes. Titles use the item labels when the definition
- * names an option list (`options callback`, `options arguments`), as the
- * multi-value filter does.
+ * that one item. With "Allow multiple values", `a+b` asks for any of the
+ * items and `a,b` for all of them. "Exclude" asks for the opposite, which an
+ * empty list passes. Titles use the item labels when the definition names an
+ * option list (`options callback`, `options arguments`), as the multi-value
+ * filter does.
  *
  * @see \Drupal\civicrm_entity\Views\ListColumnCondition
- * @see docs/list-fields-in-views-plan.md
  */
 #[ViewsArgument(
   id: 'civicrm_entity_list'

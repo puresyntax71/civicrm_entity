@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\AbstractLogger;
 
 /**
- * Tests reads while CiviCRM checks permissions (punch list J11 and J12).
+ * Tests reads while CiviCRM checks permissions.
  *
  * With `check_permissions` on, CiviCRM answers each read for the current
  * user. What it answered one user must not reach another through a cache, and

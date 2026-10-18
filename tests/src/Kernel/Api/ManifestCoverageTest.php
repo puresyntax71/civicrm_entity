@@ -18,8 +18,6 @@ use PHPUnit\Framework\Attributes\Group;
  *
  * The failure message is deliberately the regeneration instruction. Somebody
  * hitting this after a CiviCRM upgrade should not have to work out what to do.
- *
- * @see docs/remove-manifest-auto-api3-fields.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

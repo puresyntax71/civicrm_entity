@@ -19,7 +19,7 @@ use Drupal\Tests\user\Traits\UserCreationTrait;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests that custom fields follow their group's access rule (punch list J10).
+ * Tests that custom fields follow their group's access rule.
  *
  * CiviCRM shows a custom group to whom may access all custom data, or whom
  * an ACL grants the group. A parent's custom fields, its single-record ones

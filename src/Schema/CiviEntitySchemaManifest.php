@@ -17,7 +17,6 @@ namespace Drupal\civicrm_entity\Schema;
  * test detects drift. Keeping this fallback current prevents a component's
  * disabled state from changing its Drupal base fields.
  *
- * @see docs/remove-api4-strict.md
  * @see \Drupal\civicrm_entity\Drush\Commands\CiviEntityGenerateManifestCommand
  * @see \Drupal\civicrm_entity\Entity\FieldDefinitionProvider::getBaseFieldDefinition()
  */

@@ -17,20 +17,19 @@ use PHPUnit\Framework\Attributes\Group;
  * - Only ContactReference filters on a `civicrm_value_*` table allowed empty,
  *   so the others offered no "Is empty (NULL)", and an empty operator saved
  *   anyway added no condition: a filter for contacts with a value listed
- *   every contact (punch list J4). A relationship hid it, since
+ *   every contact. A relationship hid it, since
  *   FilterPluginBase::init() then allows empty on every filter.
  * - "Is one of" on a multi-select, multi-country or multi-state field, which
  *   CiviCRM stores as `Select` with `serialize`, compared the whole stored
  *   value, so it found only contacts holding that one value, and "is none
- *   of" kept contacts holding it among others (punch list J31). CheckBox
- *   fields were right.
- * - A multi-value filter now reads a list item by item in every respect
- *   (punch list J2): "is all of"; "is none of" passes a contact with no value;
- *   "is empty" includes a list of separators alone (`\x01\x01`, which API4
- *   stores for an empty list); operators saved by core's list and string
- *   filters are read; an operator it cannot read matches nothing.
+ *   of" kept contacts holding it among others. CheckBox fields were right.
+ * - A multi-value filter now reads a list item by item in every respect:
+ *   "is all of"; "is none of" passes a contact with no value; "is empty"
+ *   includes a list of separators alone (`\x01\x01`, which API4 stores for an
+ *   empty list); operators saved by core's list and string filters are read;
+ *   an operator it cannot read matches nothing.
  * - A contextual filter on a multi-value column compared the whole column
- *   too (punch list J32).
+ *   too.
  *
  * One test per mode covers all of it, since each installs CiviCRM.
  *

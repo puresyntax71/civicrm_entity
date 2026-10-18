@@ -15,8 +15,6 @@ use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Tests records of multi-record custom groups through Drupal's entity API.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

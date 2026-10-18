@@ -11,7 +11,7 @@ use Drupal\Core\Entity\Entity\EntityFormMode;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests that a bundled type's form follows its form mode (punch list J22).
+ * Tests that a bundled type's form follows its form mode.
  *
  * With civicrm_entity_bundles, every bundle of an event or an activity takes
  * the root bundle's form display, as it takes the root's view display. The

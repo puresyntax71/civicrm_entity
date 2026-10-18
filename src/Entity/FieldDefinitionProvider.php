@@ -71,7 +71,6 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
               // modes: neither a manifest entry nor an API3 spec carries it.
               //
               // @see \Civi\Api4\Service\Spec\CustomFieldSpec::setDataType()
-              // @see docs/api4-native-mode.md
               if (!empty($civicrm_field['serialize'])) {
                 $field
                   ->setCardinality(FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED)
@@ -104,9 +103,9 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
           // can be cleared, keeping an empty value apart from No. So do
           // these, with N/A unless the field is required. A checkbox submits
           // 0 unticked, and saving a form unchanged stored No over every
-          // empty value (punch list J38; FieldWidgetHooks covers displays
-          // saved with one). A Toggle keeps the checkbox: CiviCRM's is an
-          // advcheckbox, which submits 0 too.
+          // empty value (FieldWidgetHooks covers displays saved with one). A
+          // Toggle keeps the checkbox: CiviCRM's is an advcheckbox, which
+          // submits 0 too.
           if (str_starts_with($civicrm_field['name'], 'custom_') && ($civicrm_field['html_type'] ?? NULL) === 'Radio') {
             $field->setDisplayOptions('form', ['type' => 'options_buttons', 'weight' => 0]);
           }
@@ -189,7 +188,6 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
     // keep the historical result.
     //
     // @see \Drupal\civicrm_entity\Schema\CiviEntitySchemaManifest
-    // @see docs/api4-native-mode.md
     // A multi-record group's records exist in API4 alone, and are read in its
     // shape whichever mode is selected.
     $api4_shape = $this->capabilityRegistry->isApi4Native() || !empty($civicrm_field['custom_record']);
@@ -214,7 +212,6 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
     // across deltas would lose its keys.
     //
     // @see \Drupal\civicrm_entity\Api\CiviEntityFieldMapper::recordFromApi4()
-    // @see docs/outstanding-punch-list.md B9
     $listSerializations = [
       \CRM_Core_DAO::SERIALIZE_SEPARATOR_BOOKEND,
       \CRM_Core_DAO::SERIALIZE_SEPARATOR_TRIMMED,
@@ -245,7 +242,7 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
    * A formatter that does not apply to the type is replaced: rendering falls
    * back to the type's default, but the display would keep the wrong one.
    * As in CiviCRM, a boolean reads Yes or No, every field shows its label,
-   * and a Radio or CheckBox field gets radios or checkboxes. (Punch list J3.)
+   * and a Radio or CheckBox field gets radios or checkboxes.
    *
    * Only record types, which are new in 5.0.x. A display that was never saved
    * is built from the options on every request, so new options on a parent

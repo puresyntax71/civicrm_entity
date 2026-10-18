@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 /**
- * Tests that a write Drupal makes fires each entity hook once (punch list I11).
+ * Tests that a write Drupal makes fires each entity hook once.
  *
  * CiviCRM reports every write through its pre and post hooks, and those are
  * forwarded as Drupal's entity hooks. Drupal fires the hooks for its own
@@ -21,7 +21,6 @@ use PHPUnit\Framework\Attributes\Group;
  * writes CiviCRM makes, inside Drupal's or on their own, still are.
  *
  * @see \Drupal\civicrm_entity\CiviEntityStorage::$drupalWrites
- * @see docs/hook-forwarding-i10-i11.md
  */
 #[Group('civicrm_entity')]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]

@@ -75,8 +75,6 @@ class CiviEntityAudit {
    *   One row per record type: `entity_type`, `group`, `title`, `parent`,
    *   `table`, `fields` (how many), `installed` (NULL when unknown) and
    *   `pages` (whether its parent's pages, and so its own, are enabled).
-   *
-   * @see docs/multi-record-phase-2-plan.md
    */
   public function getCustomRecordRows(): array {
     $rows = [];
@@ -370,13 +368,11 @@ class CiviEntityAudit {
    * table -- is not a statement about CiviCRM's schema and is skipped.
    *
    * Before that scoping the 4.0.8 upgrade test found every one of the 53
-   * entity types reported as drifting (F-UT12), which pinned all of them to
-   * API3 and made `auto` behave exactly like `api3`.
+   * entity types reported as drifting, which pinned all of them to API3 and
+   * made `auto` behave exactly like `api3`.
    *
    * @return array<string, string[]>
    *   CiviCRM entity name => "<config id>:<field>" references.
-   *
-   * @see docs/upgrade-test-d11-4x-to-5x.md
    */
   public function getUnknownConfigurationFields(): array {
     $unknown = [];
@@ -680,8 +676,6 @@ class CiviEntityAudit {
     //
     // The question this answers is "does configuration name a field that does
     // not exist", so the second place to look is the fields that do.
-    //
-    // @see docs/outstanding-punch-list.md B12
     if (in_array($field, $this->getCurrentBaseFieldNames($entityType), TRUE)) {
       return;
     }

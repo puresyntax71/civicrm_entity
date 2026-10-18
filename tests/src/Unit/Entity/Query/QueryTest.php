@@ -25,8 +25,7 @@ final class QueryTest extends TestCase {
   /**
    * Conditions on a reference's target ID name the reference field.
    *
-   * Search API finds the items indexing a changed entity this way (punch list
-   * J18).
+   * Search API finds the items indexing a changed entity this way.
    */
   #[DataProvider('referenceProvider')]
   public function testConditionOnReferencedEntity(string $field, string $expected): void {

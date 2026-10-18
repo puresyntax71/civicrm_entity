@@ -22,8 +22,6 @@ use Psr\Log\LoggerInterface;
  *
  * Neither touches a CiviCRM table: CiviEntityStorage creates and drops
  * nothing, and the storage schema creates nothing.
- *
- * @see docs/multi-record-phase-2-plan.md
  */
 final class CustomRecordTypeSynchronizer {
 
@@ -54,8 +52,8 @@ final class CustomRecordTypeSynchronizer {
    * than through EntityDefinitionUpdateManager::uninstallEntityType(). That
    * dispatches EntityTypeEvents::DELETE, on which Views disables every View
    * whose base table is the type's -- and a group disabled for a while must
-   * not cost its Views (decision 4). The only other listener is the storage,
-   * whose onEntityTypeDelete() does nothing.
+   * not cost its Views. The only other listener is the storage, whose
+   * onEntityTypeDelete() does nothing.
    *
    * @return array{installed: string[], removed: string[], failed: array<string, string>}
    *   The record type IDs installed and removed, and failures keyed by ID.
@@ -94,8 +92,8 @@ final class CustomRecordTypeSynchronizer {
   /**
    * Lists configuration that names a record type which is not defined.
    *
-   * Kept rather than deleted (decision 4): it works again when the group
-   * returns, or when the site leaves `api3`.
+   * Kept rather than deleted: it works again when the group returns, or when
+   * the site leaves `api3`.
    *
    * @return string[]
    *   Configuration names, sorted.

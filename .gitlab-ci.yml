@@ -16,10 +16,10 @@ variables:
   # Composer job overrides this with dev-master below.
   CIVICRM_VERSION: "^6.16.5"
 
-  # civicrm-drupal-8 PR #134 (punch list I14) targets master and is applied to
-  # both targets below, so both take the module from master. It does not apply
-  # to a release yet: up to 6.19 the user hooks live in civicrm.user.inc, which
-  # PR #132 moved into civicrm.module on master. Master requires only
+  # civicrm-drupal-8 PR #134 targets master and is applied to both targets
+  # below, so both take the module from master. It does not apply to a release
+  # yet: up to 6.19 the user hooks live in civicrm.user.inc, which PR #132
+  # moved into civicrm.module on master. Master requires only
   # civicrm-core >=5.21.0, so the stable core above still resolves. Go back to
   # ${CIVICRM_VERSION} once a release includes #132 and #134.
   CIVICRM_DRUPAL_VERSION: "dev-master"
@@ -132,10 +132,10 @@ composer (next major):
     # without restoring it. InstallerKernel::updateThemes() then fails while
     # installing the themes. civicrm-core's FlushDrupal8 setup step flushes
     # inside civicrm_install(), so every browser test fails in setUp. Local
-    # patch until a core issue has a merge request (punch list I14).
+    # patch until a core issue has a merge request.
     - >-
       composer config --json extra.patches.drupal/core
-      '{"Keep the installer kernel module list after rebuildContainer() (CiviCRM Entity punch list I14)":".gitlab-ci/patches/drupal-core-installer-kernel-module-list.patch"}'
+      '{"Keep the installer kernel module list after rebuildContainer() (CiviCRM Entity)":".gitlab-ci/patches/drupal-core-installer-kernel-module-list.patch"}'
     - composer config extra.compile-mode all
     - composer config allow-plugins.civicrm/composer-compile-plugin true
     - composer config allow-plugins.civicrm/composer-downloads-plugin true
