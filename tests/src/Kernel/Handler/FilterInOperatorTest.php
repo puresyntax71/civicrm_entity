@@ -151,7 +151,14 @@ final class FilterInOperatorTest extends KernelHandlerTestBase {
 
     $this->executeView($view);
 
+    // Contacts with no value hold neither, as for a multi-value Drupal field:
+    // Jane Doe, and the organizations, which the Individual group does not
+    // extend. SQL's NOT used to leave them out (punch list J2).
     $expected_result = [
+      [
+        'display_name' => 'Default Organization',
+        'contact_type' => 'Organization',
+      ],
       [
         'display_name' => 'John Doe',
         'contact_type' => 'Individual',
@@ -160,9 +167,13 @@ final class FilterInOperatorTest extends KernelHandlerTestBase {
         'display_name' => 'Jane Doe',
         'contact_type' => 'Individual',
       ],
+      [
+        'display_name' => 'The Trevor Project',
+        'contact_type' => 'Organization',
+      ],
     ];
 
-    $this->assertCount(2, $view->result);
+    $this->assertCount(4, $view->result);
     $this->assertIdenticalResultset($view, $expected_result, $this->columnMap);
   }
 
@@ -238,10 +249,6 @@ final class FilterInOperatorTest extends KernelHandlerTestBase {
         'first_name' => 'Jane',
         'last_name' => 'Doe',
         'contact_type' => 'Individual',
-        // @todo There is bug with civicrm_entity_in_operator for custom fields
-        // not yet initialized. These are not included even if it has no value
-        // for "not in" operator. Remove this line once the bug is fixed.
-        'custom_1' => [3],
       ],
       [
         'organization_name' => 'The Trevor Project',

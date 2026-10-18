@@ -38,6 +38,11 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
   private const array OPTIONS_CACHE_TAGS = [...self::METADATA_CACHE_TAGS, CacheTags::OPTIONS];
 
   /**
+   * The operations, as this gateway names them, that only read.
+   */
+  private const array READ_OPERATIONS = ['get', 'count', 'single', 'value', 'options', 'fields'];
+
+  /**
    * Option lists already answered during this request.
    *
    * Keyed by mode, entity and field. Forgotten on every write through this
@@ -162,6 +167,16 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
    */
   private function doGetFields(string $entity, string $action): array {
     $operation = 'fields';
+    // A multi-record group's records exist only in API4, so API4 describes
+    // them in `auto` as well: API3 has no Custom_<Group> to ask.
+    if (!empty($this->capabilityRegistry->getDefinition($entity)['custom_record'])) {
+      try {
+        return $this->api4Client->getFields($entity, $action);
+      }
+      catch (\Throwable $throwable) {
+        throw $this->normalizeException($throwable, CiviEntityCapabilityRegistryInterface::API4, $entity, $operation);
+      }
+    }
     // API4 metadata is the schema in `api4_native`, so filtering it through
     // a signature generated from API3 would defeat the mode.
     if ($this->capabilityRegistry->isApi4Native()) {
@@ -378,7 +393,10 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
    * Whether this name is the CustomValue pseudo-entity, however spelled.
    */
   private function isCustomValue(string $entity): bool {
-    return preg_replace('/[^a-z0-9]/', '', strtolower($entity)) === 'customvalue';
+    // A multi-record group named Value is `Custom_Value`, which compacts to
+    // the same letters.
+    return preg_replace('/[^a-z0-9]/', '', strtolower($entity)) === 'customvalue'
+      && $this->capabilityRegistry->getCustomRecordGroup($entity) === NULL;
   }
 
   /**
@@ -592,13 +610,18 @@ class CiviEntityApiGateway implements CiviEntityApiGatewayInterface {
         ];
       }
     }
-    $this->logger->error('CiviCRM Entity {backend} {entity}.{operation} failed: {message}', [
-      'backend' => $backend,
-      'entity' => $entity,
-      'operation' => $operation,
-      'message' => $throwable->getMessage(),
-      'exception' => $throwable,
-    ]);
+    // With CiviCRM checking permissions, a read is refused whenever the user
+    // may not see what was asked for. That is an answer, not a failure, and
+    // each such page would otherwise log errors for every entity on it.
+    if (!(in_array($operation, self::READ_OPERATIONS, TRUE) && CiviEntityApiException::isUnauthorizedThrowable($throwable))) {
+      $this->logger->error('CiviCRM Entity {backend} {entity}.{operation} failed: {message}', [
+        'backend' => $backend,
+        'entity' => $entity,
+        'operation' => $operation,
+        'message' => $throwable->getMessage(),
+        'exception' => $throwable,
+      ]);
+    }
     return new CiviEntityApiException(
       $throwable->getMessage(),
       $backend,

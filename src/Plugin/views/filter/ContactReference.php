@@ -36,7 +36,8 @@ class ContactReference extends InOperator {
       $plugin_id,
       $plugin_definition,
       $container->get('civicrm_entity.api'),
-      $container->get('database')
+      $container->get('database'),
+      $container->get('logger.channel.civicrm_entity')
     );
 
     $instance->contactStorage = $container->get('entity_type.manager')->getStorage('civicrm_contact');

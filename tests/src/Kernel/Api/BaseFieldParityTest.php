@@ -49,6 +49,11 @@ final class BaseFieldParityTest extends CivicrmEntityTestBase {
   private const string CUSTOM_GROUP = 'CeParityFixture';
 
   /**
+   * The directory holding the base-field baselines.
+   */
+  private const string FIXTURES = __DIR__ . '/../../../fixtures';
+
+  /**
    * Custom field name => custom field ID.
    *
    * @var array<string, int>
@@ -144,11 +149,15 @@ final class BaseFieldParityTest extends CivicrmEntityTestBase {
   /**
    * Compares against a checked-in snapshot of the derived schema.
    *
-   * The snapshot is pinned to the CiviCRM version that produced it, because
-   * CiviCRM legitimately adds and changes fields between releases. Comparing
-   * unconditionally would turn every CiviCRM upgrade into a spurious failure,
-   * which would train people to regenerate the fixture without reading it.
-   * Regenerate deliberately when upgrading the pinned version:
+   * Each snapshot records the CiviCRM version that produced it, because
+   * CiviCRM legitimately adds and changes fields between releases. A run is
+   * compared with the snapshot of its own version or, failing that, the
+   * newest one before it: a release that changes no base field passes, and
+   * one that changes any fails until it has a snapshot of its own. Failing on
+   * the version alone would turn every CiviCRM release, patch releases
+   * included, into a failure with nothing to review, which would train people
+   * to regenerate the fixture without reading it. Write one deliberately when
+   * the comparison fails:
    *
    * @code
    * CIVICRM_ENTITY_WRITE_BASELINE=1 ./run-tests.sh kernel \
@@ -167,41 +176,61 @@ final class BaseFieldParityTest extends CivicrmEntityTestBase {
    */
   public function testMatchesCheckedInBaseline(): void {
     $version = \CRM_Utils_System::version();
-    $defaultPath = __DIR__ . '/../../../fixtures/base-field-baseline.json';
-    $default = is_file($defaultPath)
-      ? json_decode(file_get_contents($defaultPath), TRUE)
-      : [];
-    $path = ($default['civicrm_version'] ?? NULL) === $version
-      ? $defaultPath
-      : sprintf(
-        '%s/../../../fixtures/base-field-baseline-%s.json',
-        __DIR__,
+    $baselines = $this->baselines();
+    if (getenv('CIVICRM_ENTITY_WRITE_BASELINE') === '1') {
+      $baselines[$version] ??= sprintf(
+        '%s/base-field-baseline-%s.json',
+        self::FIXTURES,
         preg_replace('/[^a-z0-9.-]+/i', '-', $version),
       );
-    if (getenv('CIVICRM_ENTITY_WRITE_BASELINE') === '1') {
-      $this->writeBaseline($path);
+      $this->writeBaseline($baselines[$version]);
     }
-    // Both of these used to skip. A skip is silent, and a CiviCRM upgrade is
-    // exactly the event this baseline exists to catch, so the gate must not
-    // disarm itself on it.
-    if (!is_file($path)) {
-      $this->fail('The base-field baseline fixture is missing. Regenerate it with CIVICRM_ENTITY_WRITE_BASELINE=1 and review the diff before committing.');
+    $captured = NULL;
+    foreach (array_keys($baselines) as $candidate) {
+      if (version_compare($candidate, $version, '<=') && ($captured === NULL || version_compare($candidate, $captured, '>'))) {
+        $captured = $candidate;
+      }
     }
-    $baseline = json_decode(file_get_contents($path), TRUE);
-    if (($baseline['civicrm_version'] ?? NULL) !== $version) {
-      $this->fail(sprintf(
-        'The base-field baseline was captured on CiviCRM %s but this run is on %s. Regenerate it with CIVICRM_ENTITY_WRITE_BASELINE=1, read the diff for retyped or missing fields, and commit it with a release note if anything changed.',
-        $baseline['civicrm_version'] ?? 'unknown',
-        $version,
-      ));
+    // This used to skip. A skip is silent, and a CiviCRM upgrade is exactly
+    // the event this baseline exists to catch, so the gate must not disarm
+    // itself on it.
+    if ($captured === NULL) {
+      $this->fail(sprintf('No base-field baseline was captured on CiviCRM %s or earlier. Write one with CIVICRM_ENTITY_WRITE_BASELINE=1 and review it before committing.', $version));
     }
+    $baseline = json_decode(file_get_contents($baselines[$captured]), TRUE);
 
     $this->assertSame(
       CiviEntitySchemaManifest::VERSION,
       $baseline['manifest_version'],
       'The manifest changed without the baseline being regenerated.',
     );
-    $this->assertSame($baseline['entities'], $this->signaturesForMode('auto'));
+    $this->assertSame(
+      $baseline['entities'],
+      $this->signaturesForMode('auto'),
+      $captured === $version ? '' : sprintf(
+        'The base fields differ from the baseline captured on CiviCRM %s, the newest before %s. Write one for %s with CIVICRM_ENTITY_WRITE_BASELINE=1, read the diff for retyped or missing fields, and commit it with a release note.',
+        $captured,
+        $version,
+        $version,
+      ),
+    );
+  }
+
+  /**
+   * Finds the checked-in baselines.
+   *
+   * @return array<string, string>
+   *   The CiviCRM version each was captured on => its path.
+   */
+  private function baselines(): array {
+    $baselines = [];
+    foreach (glob(self::FIXTURES . '/base-field-baseline*.json') as $path) {
+      $captured = json_decode(file_get_contents($path), TRUE)['civicrm_version'] ?? NULL;
+      if (is_string($captured)) {
+        $baselines[$captured] = $path;
+      }
+    }
+    return $baselines;
   }
 
   /**

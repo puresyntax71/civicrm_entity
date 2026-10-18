@@ -3,9 +3,12 @@
 namespace Drupal\civicrm_entity\Entity;
 
 use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
+use Drupal\civicrm_entity\Plugin\Field\MultiRecordCustomFieldItemList;
+use Drupal\civicrm_entity\Plugin\Field\MultiRecordCustomReferenceFieldItemList;
 use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItem;
 
 /**
@@ -97,11 +100,22 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
 
         case \CRM_Utils_Type::T_BOOLEAN:
           $field = $this->getBooleanDefinition();
+          // CiviCRM shows a Boolean Radio custom field as Yes/No radios that
+          // can be cleared, keeping an empty value apart from No. So do
+          // these, with N/A unless the field is required. A checkbox submits
+          // 0 unticked, and saving a form unchanged stored No over every
+          // empty value (punch list J38; FieldWidgetHooks covers displays
+          // saved with one). A Toggle keeps the checkbox: CiviCRM's is an
+          // advcheckbox, which submits 0 too.
+          if (str_starts_with($civicrm_field['name'], 'custom_') && ($civicrm_field['html_type'] ?? NULL) === 'Radio') {
+            $field->setDisplayOptions('form', ['type' => 'options_buttons', 'weight' => 0]);
+          }
           break;
 
         case \CRM_Utils_Type::T_MONEY:
         case \CRM_Utils_Type::T_FLOAT:
-          // @todo this needs to be handled.
+          // No display options, as for references: only a record type's
+          // fields get them (applyRecordDisplayOptions()).
           $field = BaseFieldDefinition::create('float');
           break;
 
@@ -176,7 +190,10 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
     //
     // @see \Drupal\civicrm_entity\Schema\CiviEntitySchemaManifest
     // @see docs/api4-native-mode.md
-    if (isset($civicrm_field['api.default']) && $this->capabilityRegistry->isApi4Native()) {
+    // A multi-record group's records exist in API4 alone, and are read in its
+    // shape whichever mode is selected.
+    $api4_shape = $this->capabilityRegistry->isApi4Native() || !empty($civicrm_field['custom_record']);
+    if (isset($civicrm_field['api.default']) && $api4_shape) {
       $field->setDefaultValue($civicrm_field['api.default']);
     }
 
@@ -203,7 +220,7 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
       \CRM_Core_DAO::SERIALIZE_SEPARATOR_TRIMMED,
       \CRM_Core_DAO::SERIALIZE_COMMA,
     ];
-    if ($this->capabilityRegistry->isApi4Native()
+    if ($api4_shape
       && !empty($civicrm_field['serialize'])
       && in_array((int) $civicrm_field['serialize'], $listSerializations, TRUE)) {
       $field
@@ -211,7 +228,104 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
         ->setCustomStorage(TRUE);
     }
 
+    if (!empty($civicrm_field['custom_record'])) {
+      $this->applyRecordDisplayOptions($field, $civicrm_field);
+    }
+
     return $field;
+  }
+
+  /**
+   * Gives a field of a record type a widget and a formatter.
+   *
+   * Until a site builder configures a record type, its displays are built
+   * from these options, and a field without any is left off its page and its
+   * form: a required reference could not be entered at all. Each field gets
+   * its type's default widget and formatter, as a configurable field would.
+   * A formatter that does not apply to the type is replaced: rendering falls
+   * back to the type's default, but the display would keep the wrong one.
+   * As in CiviCRM, a boolean reads Yes or No, every field shows its label,
+   * and a Radio or CheckBox field gets radios or checkboxes. (Punch list J3.)
+   *
+   * Only record types, which are new in 5.0.x. A display that was never saved
+   * is built from the options on every request, so new options on a parent
+   * type's fields would change the pages and forms of every site that has not
+   * configured that type: a contact's `is_deleted` and `do_not_email` would
+   * appear, for one. A saved display keeps these fields hidden: with no
+   * options, setDisplayConfigurable() gives them `region: hidden`.
+   *
+   * @see \Drupal\Core\Entity\EntityDisplayBase::init()
+   */
+  protected function applyRecordDisplayOptions(BaseFieldDefinition $field, array $civicrm_field): void {
+    $type = $field->getType();
+    $formatter = match ($type) {
+      'entity_reference' => 'entity_reference_label',
+      'float' => 'number_decimal',
+      'boolean' => 'boolean',
+      'list_integer' => 'list_default',
+      'string' => 'string',
+      default => NULL,
+    };
+    // A field without options has `region: hidden` from
+    // setDisplayConfigurable(), which a formatter replaces.
+    $view = $formatter ? ['type' => $formatter, 'weight' => 0] : $field->getDisplayOptions('view');
+    if (isset($view['type'])) {
+      // A parent type hides the label of its strings and integers: a name
+      // reads well without one. A record's fields are all values.
+      $view['label'] = 'above';
+      $field->setDisplayOptions('view', $view);
+    }
+    // A boolean's are set for every type, in getBaseFieldDefinition().
+    $buttons = in_array($civicrm_field['html_type'] ?? '', ['Radio', 'CheckBox'], TRUE);
+    $widget = match (TRUE) {
+      $type === 'entity_reference' => 'entity_reference_autocomplete',
+      $type === 'float' => 'number',
+      $buttons && in_array($type, ['list_integer', 'list_string'], TRUE) => 'options_buttons',
+      default => NULL,
+    };
+    if ($widget) {
+      $field->setDisplayOptions('form', ['type' => $widget, 'weight' => 0]);
+    }
+    if ($type === 'boolean') {
+      $field
+        ->setSetting('on_label', new TranslatableMarkup('Yes'))
+        ->setSetting('off_label', new TranslatableMarkup('No'));
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A multi-record group stores any number of records per entity, so the
+   * field lists every record's value, in record order. CiviCRM stores them,
+   * not a column of the entity, so the field is computed and has custom
+   * storage. It is read-only: a list of one column's values cannot say which
+   * record a changed value belongs to, so saving the entity never writes them.
+   *
+   * - Cardinality is unlimited, not the group's max_multiple. Computed fields
+   *   are validated, and a contact holding more records than a later-lowered
+   *   max_multiple allows would then fail every save.
+   * - Not required: an entity with no records is valid.
+   * - No form display options. The form builds no widget, and a stored form
+   *   component is left in place for a switch back to `api3`, which a
+   *   `hidden` region would delete on the next display save.
+   * - The reference variant of the item list for an entity reference, which
+   *   the reference formatters require.
+   *
+   * @see \Drupal\civicrm_entity\CiviEntityStorage::loadFromCivicrm()
+   */
+  public function applyMultiRecordContract(BaseFieldDefinition $field, string $group_name): void {
+    $field
+      ->setComputed(TRUE)
+      ->setCustomStorage(TRUE)
+      ->setReadOnly(TRUE)
+      ->setCardinality(FieldStorageDefinitionInterface::CARDINALITY_UNLIMITED)
+      ->setRequired(FALSE)
+      ->setDefaultValue([])
+      ->setDisplayOptions('form', [])
+      ->setDisplayConfigurable('form', FALSE)
+      ->setClass($field->getType() === 'entity_reference' ? MultiRecordCustomReferenceFieldItemList::class : MultiRecordCustomFieldItemList::class)
+      ->setSetting('civicrm_entity_multi_record_group', $group_name);
   }
 
   /**
@@ -380,8 +494,9 @@ class FieldDefinitionProvider implements FieldDefinitionProviderInterface {
       ->setDisplayOptions('form', [
         'type' => $field_type == 'string_long' ? 'string_textarea' : 'civicrm_entity_textarea',
         'weight' => 0,
-        // If the default text formatter is CKEditor, this will be ignored.
-        'rows' => $civicrm_field['rows'] ?? 5,
+        // CiviCRM's own row count. A text editor such as CKEditor sizes
+        // itself and ignores it.
+        'settings' => ['rows' => (int) ($civicrm_field['rows'] ?? 5)],
       ]);
     return $field;
   }

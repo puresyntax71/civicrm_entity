@@ -1,22 +1,8 @@
 # Schema for the civicrm_entity views plugins.
 
 views.filter.civicrm_entity_civicrm_activity_contact_record:
-  type: views_filter
+  type: views.filter.numeric
   label: 'Activity contact record'
-  mapping:
-    expose:
-      type: mapping
-      label: 'Exposed'
-      mapping:
-        min_placeholder:
-          type: label
-          label: 'Min placeholder'
-        max_placeholder:
-          type: label
-          label: 'Max placeholder'
-        placeholder:
-          type: label
-          label: 'Placeholder'
 
 views.filter_value.civicrm_entity_civicrm_activity_contact_record:
   type: mapping
@@ -60,6 +46,12 @@ views.filter_value.civicrm_entity_civicrm_address_proximity:
     value:
       type: string
       label: 'Postal code'
+    city:
+      type: string
+      label: 'City'
+    state_province_id:
+      type: string
+      label: 'State/Province'
     distance:
       type: integer
       label: 'Distance'
@@ -80,3 +72,135 @@ views.argument_validator.entity:civicrm_contact:
       sequence:
         type: string
         label: 'Contact type'
+    limit_own_contact:
+      type: boolean
+      label: "Limit to the current user's contact"
+
+views.argument.civicrm_entity_list:
+  type: views.argument.string
+  label: 'CiviCRM list'
+  mapping:
+    not:
+      type: boolean
+      label: 'Exclude'
+
+views.field.civicrm_entity_list_field:
+  type: views.field.field
+  label: 'CiviCRM list field'
+
+views.field.civicrm_entity_custom_field:
+  type: views.field.field
+  label: 'CiviCRM custom field'
+
+views.field.civicrm_entity_activity_end_datetime:
+  type: views.field.field
+  label: 'Activity end date and time'
+
+views.field.civicrm_entity_mailing_event:
+  type: views.field.numeric
+  label: 'Mailing event count'
+
+views.field.civicrm_entity_mailing_event_opened_rate:
+  type: views.field.numeric
+  label: 'Mailing opened rate'
+
+views.field.civicrm_entity_distance:
+  type: views_field
+  label: 'Distance'
+  mapping:
+    unit:
+      type: string
+      label: 'Unit'
+    precision:
+      type: integer
+      label: 'Precision'
+
+views.relationship.civicrm_entity_activity_contact:
+  type: views_relationship
+  label: 'Activity contact'
+  mapping:
+    record_type_id:
+      # The form's multi-select saves a list of record type IDs. The default,
+      # and configuration written by hand, hold one ID or ''. No schema type
+      # takes both, and casting a scalar to a sequence fails the save.
+      type: ignore
+      label: 'Activity contact type'
+
+views.relationship.civicrm_entity_civicrm_contact_user:
+  type: views_relationship
+  label: 'CiviCRM contact user'
+  mapping:
+    domain_id:
+      # NULL until a domain is chosen: every domain.
+      type: sequence
+      label: 'Domains'
+      nullable: true
+      sequence:
+        # A domain ID, or `_current_`.
+        type: string
+        label: 'Domain'
+
+views.relationship.civicrm_entity_civicrm_relationship:
+  type: views_relationship
+  label: 'CiviCRM relationship'
+  mapping:
+    relationship_type:
+      type: sequence
+      label: 'Relationship types'
+      sequence:
+        type: string
+        label: 'Relationship type'
+    relationship_state:
+      type: boolean
+      label: 'Active relationships only'
+
+views.relationship.civicrm_entity_reverse_location:
+  type: views_relationship
+  label: 'CiviCRM location'
+  mapping:
+    location_type:
+      # A location type ID, `default` for the default location type, or 0 for
+      # any.
+      type: string
+      label: 'Location type'
+    is_billing:
+      type: boolean
+      label: 'Billing'
+    is_primary:
+      type: boolean
+      label: 'Primary'
+
+views.relationship.civicrm_entity_reverse_location_phone:
+  type: views.relationship.civicrm_entity_reverse_location
+  label: 'CiviCRM phone'
+  mapping:
+    phone_type:
+      type: integer
+      label: 'Phone type'
+
+views.relationship.civicrm_entity_reverse_website_type:
+  type: views_relationship
+  label: 'CiviCRM website'
+  mapping:
+    website_type:
+      type: integer
+      label: 'Website type'
+
+views.access.civicrm_entity_contact_checksum:
+  type: views.access.role
+  label: 'CiviCRM contact checksum'
+
+views.query.civicrm_views_query:
+  type: views.query.views_query
+  label: 'CiviCRM query'
+
+views.argument_default.current_user_contact_subtype:
+  type: mapping
+  label: "Current user's contact subtype"
+  mapping:
+    no_subtype:
+      type: string
+      label: 'Without a subtype'
+    multiple_subtype:
+      type: string
+      label: 'With several subtypes'

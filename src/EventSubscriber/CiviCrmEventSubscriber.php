@@ -97,6 +97,11 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
           $entity_id = $params['id'];
         }
       }
+      // Drupal fires the hooks of its own update or delete. Loading the entity
+      // for them would also replace the unchanged copy Drupal holds.
+      if ($storage->isDrupalWritingId($entity_id)) {
+        return;
+      }
       $entity = $storage->load($entity_id);
     }
 
@@ -104,7 +109,7 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
       return;
     }
     if ($entity->id()) {
-      $entity->original = $storage->loadUnchanged($entity->id());
+      $entity->setOriginal($storage->loadUnchanged($entity->id()));
     }
 
     if ($operation === 'delete') {
@@ -160,20 +165,23 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
         $object->entity_id = $entity_tag;
         $object->entity_table = 'civicrm_contact';
         $object->tag_id = $object_id;
-        if ($object->find(TRUE)) {
+        if ($object->find(TRUE) && !$this->deferToDrupal($operation, $storage, $object->id)) {
           $entity = $storage->load($object->id);
           if ($entity) {
-            $entity->original = $storage->loadUnchanged($entity->id());
+            $entity->setOriginal($storage->loadUnchanged($entity->id()));
             $this->invokePostOperation($operation, $storage, $entity);
           }
         }
       }
       return;
     }
+    elseif ($this->deferToDrupal($operation, $storage, $object_id)) {
+      return;
+    }
     else {
       $entity = $storage->load($object_id);
       if ($entity) {
-        $entity->original = $storage->loadUnchanged($entity->id());
+        $entity->setOriginal($storage->loadUnchanged($entity->id()));
       }
     }
 
@@ -247,15 +255,17 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
    * CiviCRM dispatches civi.core.clearcache from its system rebuild: "Cleanup
    * caches", installing or removing an extension, a CiviCRM upgrade. None of
    * those reaches hook_civicrm_post, so this is the only signal that fields or
-   * options changed underneath Drupal. Base field definitions and Views data
-   * are derived from the same metadata, so they go too, as they do when a
-   * custom field is written.
+   * options changed underneath Drupal, or that a multi-record group came or
+   * went without CiviCRM's API: a database restore or import, a reinstall, an
+   * SQL edit. The entity types, base field definitions and Views data are
+   * derived from the same metadata, so they go too, as they do when a custom
+   * group or field is written. The same rebuild then rebuilds Drupal's routes
+   * from the entity types, which must not still hold a vanished group's.
    *
    * @see \Civi\Core\Rebuilder::execute()
    */
   public function onClearCache(): void {
-    $this->cacheInvalidator->invalidateMetadata();
-    $this->cacheTagsInvalidator->invalidateTags(['entity_field_info', 'views_data']);
+    $this->cacheInvalidator->invalidateSchema();
   }
 
   /**
@@ -298,6 +308,20 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
     if ($tags) {
       $this->cacheTagsInvalidator->invalidateTags($tags);
     }
+  }
+
+  /**
+   * Leaves a post hook to the write Drupal is making, if it belongs to one.
+   *
+   * Drupal fires the hooks of its own update or delete. A new entity's hook
+   * during Drupal's create is held by the storage, which forwards it once the
+   * create returns, unless the entity is Drupal's own.
+   *
+   * @return bool
+   *   TRUE if the hook is left to Drupal's write, and nothing is to be loaded.
+   */
+  private function deferToDrupal(string $operation, CiviEntityStorage $storage, int|string $id): bool {
+    return $operation === 'create' ? $storage->holdCreatedId($id) : $storage->isDrupalWritingId($id);
   }
 
   /**

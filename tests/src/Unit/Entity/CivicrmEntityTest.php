@@ -3,6 +3,10 @@
 namespace Drupal\Tests\civicrm_entity\Unit\Entity;
 
 use Drupal\civicrm_entity\Entity\CivicrmEntity;
+use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Field\Plugin\Field\FieldType\BooleanItem;
+use Drupal\Core\Field\Plugin\Field\FieldType\EntityReferenceItem;
+use Drupal\options\Plugin\Field\FieldType\ListStringItem;
 use Drupal\Tests\civicrm_entity\Unit\Traits\CivicrmClassLoaderTrait;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -84,12 +88,216 @@ class CivicrmEntityTest extends TestCase {
   }
 
   /**
+   * A field emptied since the entity was loaded is sent as a clear (J13).
+   *
+   * @covers ::civicrmApiNormalize
+   */
+  #[DataProvider('clearProvider')]
+  public function testNormalizeClearsFieldEmptiedSinceLoad(?int $serializeType, int $cardinality, array $before): void {
+    $entity = $this->entityWithFieldValues($serializeType, [], $cardinality);
+    $entity->markLoadedFromCivicrm();
+    $entity->setOriginal($this->entityWithFieldValues($serializeType, $before, $cardinality));
+
+    $this->assertSame(['structured' => ''], $entity->civicrmApiNormalize());
+  }
+
+  /**
+   * A scalar and a list field, each with a value before the save.
+   */
+  public static function clearProvider(): array {
+    self::registerCivicrmClassLoader();
+    return [
+      'scalar' => [NULL, 1, [['value' => 'Old']]],
+      'list' => [\CRM_Core_DAO::SERIALIZE_SEPARATOR_BOOKEND, -1, [['value' => 'a'], ['value' => 'b']]],
+    ];
+  }
+
+  /**
+   * A value its widget could not have shown is not cleared.
+   *
+   * A form submits such a field empty although nobody emptied it: a
+   * reference to an entity that does not load, an option no longer offered.
+   *
+   * @covers ::civicrmApiNormalize
+   */
+  public function testNormalizeLeavesOutValuesNoFormCouldShow(): void {
+    foreach ([
+      'an unloaded reference' => $this->referenceItem(NULL),
+      'an option not offered' => $this->optionItem('retired', ['current']),
+    ] as $label => $item) {
+      $entity = $this->entityWithFieldValues(NULL, []);
+      $entity->markLoadedFromCivicrm();
+      $entity->setOriginal($this->entityWithItems([$item]));
+      $this->assertSame([], $entity->civicrmApiNormalize(), $label);
+    }
+
+    foreach ([
+      'a reference whose entity loads' => $this->referenceItem($this->createStub(EntityInterface::class)),
+      'an option offered' => $this->optionItem('current', ['current']),
+    ] as $label => $item) {
+      $entity = $this->entityWithFieldValues(NULL, []);
+      $entity->markLoadedFromCivicrm();
+      $entity->setOriginal($this->entityWithItems([$item]));
+      $this->assertSame(['structured' => ''], $entity->civicrmApiNormalize(), $label);
+    }
+  }
+
+  /**
+   * A boolean goes to CiviCRM as 0 or 1 (J38).
+   *
+   * API3 stores FALSE as NULL, and an unticked box submitted programmatically,
+   * or set through the entity API, is FALSE: a stored No became empty.
+   *
+   * @covers ::civicrmApiNormalize
+   */
+  public function testNormalizeSendsBooleansAsIntegers(): void {
+    $this->assertSame(['structured' => 0], $this->entityWithFieldValues(NULL, [['value' => FALSE]])->civicrmApiNormalize());
+    $this->assertSame(['structured' => 1], $this->entityWithFieldValues(NULL, [['value' => TRUE]])->civicrmApiNormalize());
+  }
+
+  /**
+   * A boolean API3 read as '' held nothing, so it is not cleared (J38).
+   *
+   * API3 reads an empty value as '', which BooleanItem does not count as
+   * empty. Sent as a clear, CiviCRM added a row to the group's table.
+   *
+   * @covers ::civicrmApiNormalize
+   */
+  public function testNormalizeLeavesOutBooleanReadAsEmptyString(): void {
+    $entity = $this->entityWithFieldValues(NULL, []);
+    $entity->markLoadedFromCivicrm();
+    $entity->setOriginal($this->entityWithItems([$this->booleanItem('')]));
+    $this->assertSame([], $entity->civicrmApiNormalize());
+
+    $entity->setOriginal($this->entityWithItems([$this->booleanItem('0')]));
+    $this->assertSame(['structured' => ''], $entity->civicrmApiNormalize(), 'A stored No is cleared.');
+  }
+
+  /**
+   * Builds a boolean item holding the given value, empty only when NULL.
+   */
+  private function booleanItem(?string $value): BooleanItem {
+    return new class($value) extends BooleanItem {
+
+      public function __construct(protected ?string $stored) {
+      }
+
+      public function isEmpty() {
+        return $this->stored === NULL;
+      }
+
+      public function __get($name) {
+        return $name === 'value' ? $this->stored : NULL;
+      }
+
+    };
+  }
+
+  /**
+   * Builds a reference item whose target is the given entity, or none.
+   */
+  private function referenceItem(?EntityInterface $target): EntityReferenceItem {
+    return new class($target) extends EntityReferenceItem {
+
+      public function __construct(protected ?EntityInterface $target) {
+      }
+
+      public function isEmpty() {
+        return FALSE;
+      }
+
+      public function __get($name) {
+        return $name === 'entity' ? $this->target : NULL;
+      }
+
+    };
+  }
+
+  /**
+   * Builds a list item holding a value, with the values its field offers.
+   */
+  private function optionItem(string $value, array $offered): ListStringItem {
+    return new class($value, $offered) extends ListStringItem {
+
+      public function __construct(protected string $stored, protected array $offered) {
+      }
+
+      public function isEmpty() {
+        return FALSE;
+      }
+
+      public function __get($name) {
+        return $name === 'value' ? $this->stored : NULL;
+      }
+
+      public function getSettableValues($account = NULL) {
+        return $this->offered;
+      }
+
+    };
+  }
+
+  /**
+   * A field that was empty before the save stays out of the request.
+   *
+   * @covers ::civicrmApiNormalize
+   */
+  public function testNormalizeLeavesOutFieldEmptyBefore(): void {
+    $entity = $this->entityWithFieldValues(NULL, [['value' => '']]);
+    $entity->markLoadedFromCivicrm();
+    $entity->setOriginal($this->entityWithFieldValues(NULL, [['value' => '']]));
+
+    $this->assertSame([], $entity->civicrmApiNormalize());
+  }
+
+  /**
+   * An entity not read from CiviCRM updates only the fields it holds.
+   *
+   * Built with an existing ID and saved as an update, it is a partial one, as
+   * in 4.0.x: its empty fields are what its caller did not set.
+   *
+   * @covers ::civicrmApiNormalize
+   */
+  public function testNormalizeLeavesOutEmptyFieldsOfPartialEntity(): void {
+    $entity = $this->entityWithFieldValues(NULL, []);
+    $entity->setOriginal($this->entityWithFieldValues(NULL, [['value' => 'Old']]));
+
+    $this->assertSame([], $entity->civicrmApiNormalize());
+  }
+
+  /**
+   * A multi-record custom field is never sent with the entity.
+   *
+   * It lists every record's value. Sent back as plain custom_N, CiviCRM would
+   * store the list as one new record.
+   *
+   * @covers ::civicrmApiNormalize
+   */
+  public function testNormalizeSkipsMultiRecordCustomFields(): void {
+    $entity = $this->entityWithFieldValues(
+      NULL,
+      [['value' => 'First'], ['value' => 'Second']],
+      -1,
+      ['civicrm_entity_multi_record_group' => 'Awards'],
+    );
+
+    $this->assertSame([], $entity->civicrmApiNormalize());
+  }
+
+  /**
+   * Builds an entity whose one field holds the given items.
+   */
+  private function entityWithItems(array $items): CivicrmEntity {
+    return $this->entityWithFieldValues(NULL, [], 1, [], $items);
+  }
+
+  /**
    * Builds an entity with one scalar field and no Drupal container.
    */
-  private function entityWithFieldValues(?int $serializeType, array $values, int $cardinality = 1): CivicrmEntity {
-    $storage = new class($serializeType, $cardinality) {
+  private function entityWithFieldValues(?int $serializeType, array $values, int $cardinality = 1, array $settings = [], ?array $fieldItems = NULL): CivicrmEntity {
+    $storage = new class($serializeType, $cardinality, $settings) {
 
-      public function __construct(private ?int $serializeType, private int $cardinality) {
+      public function __construct(private ?int $serializeType, private int $cardinality, private array $settings) {
       }
 
       public function isBaseField(): bool {
@@ -108,8 +316,8 @@ class CivicrmEntityTest extends TestCase {
         return $this->cardinality;
       }
 
-      public function getSetting(string $name): ?int {
-        return $name === 'civicrm_entity_serialize' ? $this->serializeType : NULL;
+      public function getSetting(string $name): mixed {
+        return $name === 'civicrm_entity_serialize' ? $this->serializeType : $this->settings[$name] ?? NULL;
       }
 
     };
@@ -157,6 +365,10 @@ class CivicrmEntityTest extends TestCase {
             public function __construct(private mixed $value) {
             }
 
+            public function isEmpty(): bool {
+              return $this->value === NULL || $this->value === '';
+            }
+
             public function get(string $property): object {
               return new class($this->value) {
 
@@ -176,13 +388,22 @@ class CivicrmEntityTest extends TestCase {
 
     };
 
-    return new class(['structured' => $items]) extends CivicrmEntity {
+    // One class for every entity built here: getOriginal() returns static.
+    return new class(['structured' => $fieldItems ?? $items]) extends CivicrmEntity {
 
       public function __construct(private array $testFields) {
       }
 
       public function getFields($include_computed = TRUE) {
         return $this->testFields;
+      }
+
+      public function hasField($field_name) {
+        return isset($this->testFields[$field_name]);
+      }
+
+      public function get($field_name) {
+        return $this->testFields[$field_name];
       }
 
     };

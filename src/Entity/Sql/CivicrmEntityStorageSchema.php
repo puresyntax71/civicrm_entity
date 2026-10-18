@@ -56,4 +56,49 @@ class CivicrmEntityStorageSchema extends SqlContentEntityStorageSchema {
   public function onFieldableEntityTypeCreate(EntityTypeInterface $entity_type, array $field_storage_definitions) {
   }
 
+  /**
+   * {@inheritdoc}
+   *
+   * Never drops a table: the entity's base table is CiviCRM's, including a
+   * multi-record group's `civicrm_value_*` table.
+   */
+  public function onEntityTypeDelete(EntityTypeInterface $entity_type) {
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A base field is a column CiviCRM owns, or no column at all, so its schema
+   * is CiviCRM's business. The SQL parent would add the column to CiviCRM's
+   * table (upgrade-test finding F-UT13). A configurable field still gets the
+   * dedicated table Drupal keeps for it.
+   */
+  public function onFieldStorageDefinitionCreate(FieldStorageDefinitionInterface $storage_definition) {
+    if (!$storage_definition->isBaseField()) {
+      parent::onFieldStorageDefinitionCreate($storage_definition);
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @see self::onFieldStorageDefinitionCreate()
+   */
+  public function onFieldStorageDefinitionUpdate(FieldStorageDefinitionInterface $storage_definition, FieldStorageDefinitionInterface $original) {
+    if (!$storage_definition->isBaseField()) {
+      parent::onFieldStorageDefinitionUpdate($storage_definition, $original);
+    }
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @see self::onFieldStorageDefinitionCreate()
+   */
+  public function onFieldStorageDefinitionDelete(FieldStorageDefinitionInterface $storage_definition) {
+    if (!$storage_definition->isBaseField()) {
+      parent::onFieldStorageDefinitionDelete($storage_definition);
+    }
+  }
+
 }

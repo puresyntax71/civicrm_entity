@@ -86,6 +86,11 @@ class Api4MetadataNormalizer {
     if (isset($field['input_attrs']['maxlength'])) {
       $normalized['maxlength'] = $field['input_attrs']['maxlength'];
     }
+    // API3 reports a core text area's row count at the top level. API4 reports
+    // it among the input attributes, with a custom field's `note_rows`.
+    if (isset($field['input_attrs']['rows'])) {
+      $normalized['rows'] = (int) $field['input_attrs']['rows'];
+    }
     if (!empty($field['fk_entity'])) {
       $normalized['FKApiName'] = $field['fk_entity'];
       // CoreUtil needs a booted CiviCRM; without a DSN it ends the process

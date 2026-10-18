@@ -150,6 +150,11 @@ class CiviEntityCapabilityRegistry implements CiviEntityCapabilityRegistryInterf
    */
   private array $discoveredDefinitions = [];
 
+  /**
+   * How many calls to withoutPermissionChecks() are under way.
+   */
+  private int $uncheckedDepth = 0;
+
   public function __construct(
     protected Civicrm $civicrm,
     protected ConfigFactoryInterface $configFactory,
@@ -161,6 +166,22 @@ class CiviEntityCapabilityRegistry implements CiviEntityCapabilityRegistryInterf
    * {@inheritdoc}
    */
   public function getDefinition(string $entity): array {
+    // Before the name is normalized: `Custom_Field` would otherwise compact to
+    // `customfield` and resolve to CustomField.
+    if ($group = $this->getCustomRecordGroup($entity)) {
+      // A record of a multi-record custom group exists only in API4, so the
+      // API4 name serves as the stable name too. Not discovered: its writes
+      // are API4's CustomValue actions, which have no API3 alternative to
+      // certify against.
+      return [
+        'api3' => $group['api4'],
+        'api4' => $group['api4'],
+        'api4_read_only' => FALSE,
+        'provider' => NULL,
+        'discovered' => FALSE,
+        'custom_record' => $group['name'],
+      ];
+    }
     $api3 = $this->normalizeEntityName($entity);
     if (!array_key_exists($api3, self::ENTITY_MAP) && !array_key_exists($api3, self::AUXILIARY_MAP)) {
       return $this->getDiscoveredDefinition($entity, $api3);
@@ -178,6 +199,53 @@ class CiviEntityCapabilityRegistry implements CiviEntityCapabilityRegistryInterf
       },
       'discovered' => FALSE,
     ];
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Deliberately not memoised, for the reason
+   * CiviEntityFieldMapper::getCustomFieldMetadataMultiple() gives: a field
+   * added to a group during the request must reach the record names that
+   * follow. CiviCRM caches the groups itself and clears them when a group or
+   * field changes, and only a `Custom_` name gets this far.
+   */
+  public function getCustomRecordGroup(string $entity): ?array {
+    if (!str_starts_with($entity, 'Custom_') || strlen($entity) === strlen('Custom_')) {
+      return NULL;
+    }
+    $name = substr($entity, strlen('Custom_'));
+    $this->civicrm->initialize();
+    try {
+      $groups = \CRM_Core_BAO_CustomGroup::getAll();
+    }
+    catch (\Throwable) {
+      return NULL;
+    }
+    foreach ($groups as $group) {
+      // Names are unique without regard to case (`UI_name`).
+      if (empty($group['is_multiple']) || empty($group['is_active']) || strcasecmp((string) $group['name'], $name) !== 0) {
+        continue;
+      }
+      $fields = [];
+      foreach ($group['fields'] ?? [] as $field) {
+        if (!empty($field['is_active'])) {
+          $fields['custom_' . $field['id']] = $field['name'];
+        }
+      }
+      return [
+        'id' => (int) $group['id'],
+        'name' => $group['name'],
+        'api4' => 'Custom_' . $group['name'],
+        'title' => $group['title'] ?? $group['name'],
+        'table_name' => $group['table_name'] ?? NULL,
+        'extends' => $group['extends'] ?? NULL,
+        // CiviCRM reads an empty or zero limit as no limit.
+        'max_multiple' => !empty($group['max_multiple']) ? (int) $group['max_multiple'] : NULL,
+        'fields' => $fields,
+      ];
+    }
+    return NULL;
   }
 
   /**
@@ -344,7 +412,11 @@ class CiviEntityCapabilityRegistry implements CiviEntityCapabilityRegistryInterf
     $definition = $this->getDefinition($entity);
     $api3 = $definition['api3'];
     $api4 = $definition['api4'];
-    if (!$api4 || !$this->isApi4EntityAvailable($api4)) {
+    // A record definition exists only while its group is active, which is
+    // exactly when API4 serves it. Asked live, so a group created during the
+    // request is not hidden by the discovery cached at its start.
+    $available = !empty($definition['custom_record']) || ($api4 && $this->isApi4EntityAvailable($api4));
+    if (!$available) {
       return FALSE;
     }
 
@@ -452,9 +524,22 @@ class CiviEntityCapabilityRegistry implements CiviEntityCapabilityRegistryInterf
    * {@inheritdoc}
    */
   public function checkPermissions(): bool {
-    return (bool) $this->configFactory
+    return $this->uncheckedDepth === 0 && $this->configFactory
       ->get('civicrm_entity.settings')
       ->get('check_permissions');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function withoutPermissionChecks(callable $callback): mixed {
+    $this->uncheckedDepth++;
+    try {
+      return $callback();
+    }
+    finally {
+      $this->uncheckedDepth--;
+    }
   }
 
   /**

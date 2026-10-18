@@ -355,4 +355,78 @@ class CiviEntityFieldMapperTest extends TestCase {
     );
   }
 
+  /**
+   * A record's fields are renamed for the record entity alone.
+   *
+   * API4 names a record's fields without their group. The group here has a
+   * field called `title`, which Event and others also have: renaming it
+   * anywhere but on the record would turn their titles into `custom_5`.
+   *
+   * @covers ::toApi4
+   * @covers ::valuesToApi4
+   * @covers ::recordFromApi4
+   * @covers ::getMultiRecordCustomGroups
+   */
+  public function testCustomRecordNamesStayWithTheRecord(): void {
+    $mapper = $this->recordMapper();
+
+    $this->assertSame('title', $mapper->toApi4('Custom_Awards', 'custom_5'));
+    $this->assertSame('amount', $mapper->toApi4('Custom_Awards', 'custom_6'));
+    $this->assertSame('entity_id', $mapper->toApi4('Custom_Awards', 'entity_id'));
+    $this->assertSame('title', $mapper->toApi4('Custom_Awards', 'title'));
+
+    $this->assertSame(
+      ['entity_id' => 3, 'title' => 'Gold', 'amount' => 10.5],
+      $mapper->valuesToApi4('Custom_Awards', ['entity_id' => 3, 'custom_5' => 'Gold', 'custom_6' => 10.5]),
+    );
+    // A record keeps API4's values: the list stays a list, in `auto` too.
+    $this->assertSame(
+      ['id' => 9, 'entity_id' => 3, 'custom_5' => 'Gold', 'custom_7' => ['a', 'b']],
+      $mapper->recordFromApi4('Custom_Awards', ['id' => 9, 'entity_id' => 3, 'title' => 'Gold', 'levels' => ['a', 'b']]),
+    );
+    $this->assertSame([], $mapper->getMultiRecordCustomGroups('Custom_Awards'));
+
+    // Other entities are untouched, before and after the record was mapped.
+    $this->assertSame('title', $mapper->toApi4('event', 'title'));
+    $this->assertSame(['title' => 'Gala'], $mapper->recordFromApi4('event', ['title' => 'Gala']));
+    $this->assertSame(['title' => 'Gala'], $mapper->valuesToApi4('event', ['title' => 'Gala']));
+  }
+
+  /**
+   * Two spellings of one record field must agree.
+   *
+   * @covers ::valuesToApi4
+   */
+  public function testCustomRecordRejectsConflictingSpellings(): void {
+    $this->expectException(\InvalidArgumentException::class);
+    $this->recordMapper()->valuesToApi4('Custom_Awards', ['custom_5' => 'Gold', 'title' => 'Silver']);
+  }
+
+  /**
+   * Builds a mapper that knows one multi-record group, Awards.
+   */
+  private function recordMapper(): CiviEntityFieldMapper {
+    $group = [
+      'id' => 2,
+      'name' => 'Awards',
+      'api4' => 'Custom_Awards',
+      'fields' => ['custom_5' => 'title', 'custom_6' => 'amount', 'custom_7' => 'levels'],
+    ];
+    $registry = $this->createStub(CiviEntityCapabilityRegistryInterface::class);
+    $registry->method('getMode')->willReturn(CiviEntityCapabilityRegistryInterface::MODE_AUTO);
+    $registry->method('isApi4Native')->willReturn(FALSE);
+    $registry->method('getCustomRecordGroup')->willReturnCallback(
+      static fn(string $entity): ?array => $entity === 'Custom_Awards' ? $group : NULL,
+    );
+    $registry->method('getDefinition')->willReturnCallback(
+      static fn(string $entity): array => $entity === 'Custom_Awards'
+        ? ['api3' => 'Custom_Awards', 'api4' => 'Custom_Awards', 'custom_record' => 'Awards']
+        : ['api3' => $entity, 'api4' => ''],
+    );
+    $mapper = new CiviEntityFieldMapper($this->createStub(Civicrm::class), $registry);
+    // No serialized columns to look up for Event; the lookup needs CiviCRM.
+    (new \ReflectionProperty($mapper, 'serializedFields'))->setValue($mapper, ['event' => []]);
+    return $mapper;
+  }
+
 }

@@ -126,7 +126,8 @@ class EntityReverseLocation extends EntityReverse {
         0 => $this->t('Any'),
         'default' => $this->t('Default location (@default)', ['@default' => $this->locations[$this->defaultLocation]]),
       ],
-      '#default_value' => isset($this->options['location_type']) ? (int) $this->options['location_type'] : 0,
+      // Not cast: `default` would become 0, "Any" (punch list J37).
+      '#default_value' => $this->options['location_type'] ?? 0,
       '#weight' => -2,
     ];
 

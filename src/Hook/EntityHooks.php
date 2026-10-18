@@ -9,6 +9,13 @@ use Drupal\civicrm_entity\CivicrmEntityViewsData;
 use Drupal\civicrm_entity\CiviEntityStorage;
 use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
 use Drupal\civicrm_entity\Api\CiviEntityFieldMapper;
+use Drupal\civicrm_entity\Cache\CacheInvalidatorInterface;
+use Drupal\civicrm_entity\CustomRecord\CustomRecordAccessHandler;
+use Drupal\civicrm_entity\CustomRecord\CustomRecordDeleteForm;
+use Drupal\civicrm_entity\CustomRecord\CustomRecordForm;
+use Drupal\civicrm_entity\CustomRecord\CustomRecordListBuilder;
+use Drupal\civicrm_entity\CustomRecord\CustomRecordTypeSynchronizer;
+use Drupal\civicrm_entity\Entity\CivicrmCustomRecord;
 use Drupal\civicrm_entity\Entity\CivicrmEntity;
 use Drupal\civicrm_entity\Entity\Sql\CivicrmEntityStorageSchema;
 use Drupal\civicrm_entity\Form\CivicrmEntityForm;
@@ -49,6 +56,8 @@ class EntityHooks implements LoggerAwareInterface {
     protected ModuleHandlerInterface $moduleHandler,
     protected ?CiviEntityCapabilityRegistryInterface $capabilityRegistry = NULL,
     protected ?CiviEntityFieldMapper $fieldMapper = NULL,
+    protected ?CustomRecordTypeSynchronizer $customRecordTypeSynchronizer = NULL,
+    protected ?CacheInvalidatorInterface $cacheInvalidator = NULL,
   ) {
   }
 
@@ -106,14 +115,22 @@ class EntityHooks implements LoggerAwareInterface {
         continue;
       }
 
+      // A multi-record group's records are enabled with the type the group
+      // extends, and offer the pages it offers (decision 6).
+      // @see docs/multi-record-custom-groups.md
+      $custom_record = $civicrm_entity_info['custom record'] ?? NULL;
+      $settings_type_id = $custom_record['parent'] ?? $entity_type_id;
+      $entity_class = $custom_record ? CivicrmCustomRecord::class : CivicrmEntity::class;
+
       $entity_type_info = [
         'provider' => 'civicrm_entity',
-        'class' => CivicrmEntity::class,
-        'originalClass' => CivicrmEntity::class,
+        'class' => $entity_class,
+        'originalClass' => $entity_class,
         'id' => $entity_type_id,
         'component' => $civicrm_entity_info['component'] ?? NULL,
         'civicrm_entity' => $civicrm_entity_name,
-        'civicrm_entity_ui_exposed' => in_array($entity_type_id, $enabled_entity_types),
+        'civicrm_custom_record' => $custom_record,
+        'civicrm_entity_ui_exposed' => in_array($settings_type_id, $enabled_entity_types),
         'label' => new TranslatableMarkup('CiviCRM :name', [':name' => $civicrm_entity_info['civicrm entity label']]),
         // @todo add label_singular
         // @todo add label_plural
@@ -133,7 +150,12 @@ class EntityHooks implements LoggerAwareInterface {
         ],
       ];
 
-      if (in_array($entity_type_id, $enabled_entity_types)) {
+      if ($custom_record) {
+        $entity_type_info['handlers']['access'] = CustomRecordAccessHandler::class;
+        $entity_type_info['constraints'] = ['CivicrmCustomRecord' => []];
+      }
+
+      if (in_array($settings_type_id, $enabled_entity_types)) {
         $entity_type_info = array_merge_recursive($entity_type_info, [
           'handlers' => [
             'list_builder' => CivicrmEntityListBuilder::class,
@@ -158,9 +180,19 @@ class EntityHooks implements LoggerAwareInterface {
           ],
           'field_ui_base_route' => "entity.$entity_type_id.collection",
         ]);
+        // A record's forms keep it with its parent and return to it.
+        if ($custom_record) {
+          $entity_type_info['handlers']['list_builder'] = CustomRecordListBuilder::class;
+          $entity_type_info['handlers']['form'] = [
+            'default' => CustomRecordForm::class,
+            'add' => CustomRecordForm::class,
+            'edit' => CustomRecordForm::class,
+            'delete' => CustomRecordDeleteForm::class,
+          ];
+        }
 
-        if (!empty($enable_links_per_type) && in_array($entity_type_id, array_keys($enable_links_per_type))) {
-          $enable_links = array_filter($enable_links_per_type[$entity_type_id]['values']);
+        if (!empty($enable_links_per_type) && in_array($settings_type_id, array_keys($enable_links_per_type))) {
+          $enable_links = array_filter($enable_links_per_type[$settings_type_id]['values']);
 
           if (!in_array('view', $enable_links)) {
             unset($entity_type_info['links']['canonical']);
@@ -242,6 +274,19 @@ class EntityHooks implements LoggerAwareInterface {
    */
   #[Hook('rebuild')]
   public function rebuild(): void {
+    // What follows reads CiviCRM's groups and fields, which CiviCRM may still
+    // hold in its cache from before a change made to its tables directly: a
+    // database restore or import, an SQL edit. A group brought back that way
+    // would be read as gone, and its type forgotten. CiviCRM is booted here in
+    // any case, and may already have been read earlier in this rebuild.
+    $this->cacheInvalidator?->refreshMetadata();
+
+    // Record types follow CiviCRM's groups after a cache rebuild (decision 4
+    // in docs/multi-record-custom-groups.md): install the new, forget the
+    // vanished. Here rather than in a hook class of its own: Drupal 11.4
+    // refuses to invoke() a hook a module implements twice.
+    $this->customRecordTypeSynchronizer?->synchronize();
+
     $supported_entities = SupportedEntities::getInfo();
 
     foreach (array_keys($supported_entities) as $entity_type_id) {

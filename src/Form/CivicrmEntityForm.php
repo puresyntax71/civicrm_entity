@@ -49,8 +49,10 @@ class CivicrmEntityForm extends ContentEntityForm {
    *   The current user.
    * @param \Drupal\Core\Routing\RouteProviderInterface $route_provider
    *   The route provider.
+   * @param \Drupal\Core\Entity\EntityDisplayRepositoryInterface $entityDisplayRepository
+   *   The entity display repository.
    */
-  public function __construct(EntityRepositoryInterface $entity_repository, EntityTypeBundleInfoInterface $entity_type_bundle_info, TimeInterface $time, AccountInterface $current_user, RouteProviderInterface $route_provider) {
+  public function __construct(EntityRepositoryInterface $entity_repository, EntityTypeBundleInfoInterface $entity_type_bundle_info, TimeInterface $time, AccountInterface $current_user, RouteProviderInterface $route_provider, protected EntityDisplayRepositoryInterface $entityDisplayRepository) {
     parent::__construct($entity_repository, $entity_type_bundle_info, $time);
     $this->currentUser = $current_user;
     $this->routeProvider = $route_provider;
@@ -60,16 +62,22 @@ class CivicrmEntityForm extends ContentEntityForm {
    * {@inheritdoc}
    *
    * If this CiviCRM Entity type supports bundles, we hijack the loaded entity
-   * form display to be one for the root entity, not the bundle.
+   * form display to be one for the root entity, not the bundle: the root's
+   * display for this form's mode, or its default display when that one is
+   * missing or disabled, as core falls back (punch list J22).
+   *
+   * @see \Drupal\Core\Entity\Entity\EntityFormDisplay::collectRenderDisplay()
    */
   public function setFormDisplay(EntityFormDisplayInterface $form_display, FormStateInterface $form_state): static {
     $entity_type = $this->entity->getEntityType();
     if ($entity_type->hasKey('bundle')) {
-      $entity_display_repository = \Drupal::service('entity_display.repository');
-      assert($entity_display_repository instanceof EntityDisplayRepositoryInterface);
-      $form_display = $entity_display_repository->getFormDisplay(
+      $mode = $this->getOperation();
+      $root = $this->entityTypeManager->getStorage('entity_form_display')
+        ->load($entity_type->id() . '.' . $entity_type->id() . '.' . $mode);
+      $form_display = $this->entityDisplayRepository->getFormDisplay(
         $entity_type->id(),
-        $entity_type->id()
+        $entity_type->id(),
+        $root && $root->status() ? $mode : EntityDisplayRepositoryInterface::DEFAULT_DISPLAY_MODE,
       );
     }
     return parent::setFormDisplay($form_display, $form_state);

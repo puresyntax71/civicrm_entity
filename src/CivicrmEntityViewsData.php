@@ -2,6 +2,7 @@
 
 namespace Drupal\civicrm_entity;
 
+use Drupal\civicrm_entity\Views\ListColumnCondition;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\views\EntityViewsData;
 use Drupal\Core\Entity\EntityTypeInterface;
@@ -23,6 +24,13 @@ class CivicrmEntityViewsData extends EntityViewsData {
    * @var \Drupal\civicrm_entity\CiviCrmApiInterface
    */
   protected $civicrmApi;
+
+  /**
+   * The entity type's DAO columns, once read.
+   *
+   * @var string[]|null
+   */
+  protected ?array $daoColumns = NULL;
 
   /**
    * {@inheritdoc}
@@ -53,6 +61,15 @@ class CivicrmEntityViewsData extends EntityViewsData {
    */
   public function getViewsData(): array {
     $data = [];
+    // A multi-record group's records have a Views table of their own: their
+    // base table, named after the entity type, which CivicrmSql maps to the
+    // group's table. The group's table keeps the description its parent gives
+    // it. Views gives a handler its own table's entity type, so making that
+    // table the records' would point every handler of a 4.0.x contact View at
+    // the records.
+    // @see \Drupal\views\Plugin\ViewsHandlerManager::getHandler()
+    // @see \Drupal\civicrm_entity\Plugin\views\query\CivicrmSql::query()
+    $custom_record = $this->entityType->get('civicrm_custom_record');
     $base_table = $this->entityType->getBaseTable() ?: $this->entityType->id();
     $base_field = $this->entityType->getKey('id');
 
@@ -183,8 +200,17 @@ class CivicrmEntityViewsData extends EntityViewsData {
             ],
           ];
         }
+        elseif ($column = $this->getListColumn($field_definition, (bool) $custom_record)) {
+          // A list CiviCRM keeps in one column. API4's shape makes it a
+          // multi-value field with custom storage, which core describes
+          // neither way: every list field in api4_native, and a record's in
+          // auto too (punch list J2, F-UT28).
+          $data[$views_base_table][$column] = $this->getListFieldViewsData($field_definition, (bool) $custom_record);
+        }
 
-        if (($field_metadata = $field_definition->getSetting('civicrm_entity_field_metadata')) && isset($field_metadata['custom_group_id'])) {
+        // A record's own custom fields are columns of its Views table already;
+        // the group's table is described by the parent.
+        if (!$custom_record && ($field_metadata = $field_definition->getSetting('civicrm_entity_field_metadata')) && isset($field_metadata['custom_group_id'])) {
           $this->processViewsDataForCustomFields($data, $field_metadata);
 
           // Remove the predefined custom field property if we are able to
@@ -325,16 +351,131 @@ class CivicrmEntityViewsData extends EntityViewsData {
       ],
     ];
 
+    // Offers "Is empty (NULL)" and "Is not empty (NOT NULL)". Every custom
+    // value column is nullable, and a contact with no row in the group's
+    // table reads as NULL through the LEFT join, required field or not, so
+    // this does not follow is_required as core's does for base fields.
+    // Without it a saved empty operator adds no condition at all, unless the
+    // display has a relationship: FilterPluginBase::init() then sets it.
+    // @see docs/outstanding-punch-list.md J4
+    $filter = ['allow empty' => TRUE] + $this->getViewsFilterPlugin($field_metadata);
+
     $views_field[$field_metadata['table_name']][$field_metadata['column_name']] = [
       'title' => $field_metadata['label'],
       'help' => $this->t('@message', ['@message' => empty($field_metadata['help_post']) ? 'Custom data field.' : $field_metadata['help_post']]),
       'field' => $this->getViewsFieldPlugin($field_metadata),
-      'argument' => $this->getViewsArgumentPlugin($field_metadata),
-      'filter' => $this->getViewsFilterPlugin($field_metadata),
+      // A list is matched item by item, as its filter matches it; the string
+      // and numeric arguments compared the whole column (punch list J32).
+      'argument' => empty($filter['multi']) ? $this->getViewsArgumentPlugin($field_metadata) : [
+        'id' => 'civicrm_entity_list',
+      ] + array_intersect_key($filter, array_flip(['options callback', 'options arguments'])),
+      'filter' => $filter,
       'sort' => $this->getViewsSortPlugin($field_metadata),
       'relationship' => $this->getViewsRelationshipPlugin($field_metadata),
       'entity field' => $field_metadata['name'],
     ];
+  }
+
+  /**
+   * Returns the column of a field CiviCRM keeps as a list in one column.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
+   *   The field.
+   * @param bool $custom_record
+   *   Whether the entity type is a multi-record group's records.
+   *
+   * @return string|null
+   *   The column, or NULL when the field is not such a list: it is computed,
+   *   stored by Drupal, single-valued, not list-serialized, a parent's custom
+   *   field (described on its group's table), or not a column at all, as
+   *   Activity's assignee and target are.
+   */
+  protected function getListColumn(FieldDefinitionInterface $field_definition, bool $custom_record): ?string {
+    $storage = $field_definition->getFieldStorageDefinition();
+    if ($field_definition->isComputed() || !$storage->hasCustomStorage() || !$storage->isMultiple() || !ListColumnCondition::isList($storage->getSetting('civicrm_entity_serialize'))) {
+      return NULL;
+    }
+    $metadata = $field_definition->getSetting('civicrm_entity_field_metadata') ?: [];
+    if ($custom_record) {
+      return $metadata['column_name'] ?? NULL;
+    }
+    if (isset($metadata['custom_group_id'])) {
+      return NULL;
+    }
+    $dao = SupportedEntities::getEntityTypeDaoClass($this->entityType->id());
+    if (!$dao) {
+      return NULL;
+    }
+    $this->daoColumns ??= array_column($dao::fields(), 'name');
+    return in_array($field_definition->getName(), $this->daoColumns, TRUE) ? $field_definition->getName() : NULL;
+  }
+
+  /**
+   * Describes a field CiviCRM keeps as a list in one column.
+   *
+   * The display renders every value in one row, the filter and contextual
+   * filter match the list item by item, and the sort orders by the stored
+   * list. The keys a saved View may hold for these handlers are read by them.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
+   *   The field.
+   * @param bool $custom_record
+   *   Whether the entity type is a multi-record group's records.
+   *
+   * @return array
+   *   The field's Views data.
+   *
+   * @see docs/list-fields-in-views-plan.md
+   */
+  protected function getListFieldViewsData(FieldDefinitionInterface $field_definition, bool $custom_record): array {
+    $serialize = (int) $field_definition->getFieldStorageDefinition()->getSetting('civicrm_entity_serialize');
+    $options = $this->getListOptions($field_definition, $custom_record);
+    return [
+      'title' => $field_definition->getLabel(),
+      'help' => $field_definition->getDescription() ?: $this->t('A list of values.'),
+      'entity field' => $field_definition->getName(),
+      'field' => ['id' => 'civicrm_entity_list_field'],
+      'filter' => [
+        'id' => 'civicrm_entity_in_operator',
+        'multi' => TRUE,
+        'serialize' => $serialize,
+        'allow empty' => TRUE,
+      ] + $options,
+      'argument' => [
+        'id' => 'civicrm_entity_list',
+        'serialize' => $serialize,
+      ] + array_diff_key($options, ['free values' => TRUE]),
+      'sort' => ['id' => 'standard'],
+    ];
+  }
+
+  /**
+   * Returns where a list field's items get their labels.
+   *
+   * A record's field takes them from its parent's DAO, as the parent's
+   * description of the group's table does; a core field from its own DAO.
+   * Without an option list the items are typed (`free values`).
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $field_definition
+   *   The field.
+   * @param bool $custom_record
+   *   Whether the entity type is a multi-record group's records.
+   *
+   * @return array
+   *   `options callback` and `options arguments`, or `free values`.
+   */
+  protected function getListOptions(FieldDefinitionInterface $field_definition, bool $custom_record): array {
+    $entity_type_id = $custom_record
+      ? SupportedEntities::getEntityType($field_definition->getSetting('civicrm_entity_field_metadata')['extends'] ?? '')
+      : $this->entityType->id();
+    $dao = $entity_type_id ? SupportedEntities::getEntityTypeDaoClass($entity_type_id) : NULL;
+    if ($dao && !empty($dao::buildOptions($field_definition->getName()))) {
+      return [
+        'options callback' => "$dao::buildOptions",
+        'options arguments' => $field_definition->getName(),
+      ];
+    }
+    return ['free values' => TRUE];
   }
 
   /**
@@ -518,6 +659,12 @@ class CivicrmEntityViewsData extends EntityViewsData {
           $views_field['civicrm_contact']['contact_sub_type']['filter']['options callback'] = '\CRM_Contact_DAO_Contact::buildOptions';
           $views_field['civicrm_contact']['contact_sub_type']['filter']['options arguments'] = 'contact_sub_type';
           $views_field['civicrm_contact']['contact_sub_type']['filter']['multi'] = TRUE;
+          // A list in every mode, and a string field in api3 (punch list J32).
+          $views_field['civicrm_contact']['contact_sub_type']['argument'] = [
+            'id' => 'civicrm_entity_list',
+            'options callback' => '\CRM_Contact_DAO_Contact::buildOptions',
+            'options arguments' => 'contact_sub_type',
+          ] + ($views_field['civicrm_contact']['contact_sub_type']['argument'] ?? []);
         }
 
         break;
@@ -747,7 +894,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
   }
 
   /**
-   * Get the views filter handler.
+   * Get the views sort handler.
    *
    * @param array $field_metadata
    *   An array of field metadata.
@@ -769,7 +916,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
   }
 
   /**
-   * Get the views sort handler.
+   * Get the views filter handler.
    *
    * @param array $field_metadata
    *   An array of field metadata.
@@ -785,7 +932,11 @@ class CivicrmEntityViewsData extends EntityViewsData {
           'options callback' => 'CRM_Core_PseudoConstant::country',
         ];
 
-        if ($field_metadata['html_type'] === 'Multi-Select Country') {
+        // Since CiviCRM 5.27 a multi-select is `Select` with `serialize`;
+        // isSerialized() also knows API3's legacy names, such as "Multi-Select
+        // Country". Without `multi`, the filter compares the whole stored
+        // value, which matches only a row holding that one value.
+        if (\CRM_Core_BAO_CustomField::isSerialized($field_metadata)) {
           $filter['multi'] = TRUE;
         }
 
@@ -797,7 +948,7 @@ class CivicrmEntityViewsData extends EntityViewsData {
           'options callback' => 'CRM_Core_PseudoConstant::stateProvince',
         ];
 
-        if ($field_metadata['html_type'] === 'Multi-Select State/Province') {
+        if (\CRM_Core_BAO_CustomField::isSerialized($field_metadata)) {
           $filter['multi'] = TRUE;
         }
 
@@ -806,7 +957,6 @@ class CivicrmEntityViewsData extends EntityViewsData {
       case 'ContactReference':
         $filter = [
           'id' => 'civicrm_entity_contact_reference',
-          'allow empty' => TRUE,
         ];
         if (!empty($field_metadata['serialize'])) {
           $filter['multi'] = TRUE;
@@ -845,23 +995,8 @@ class CivicrmEntityViewsData extends EntityViewsData {
             'options callback' => "{$class_name}::buildOptions",
             'options arguments' => $field_metadata['name'],
           ];
-          $multi_type_fields = [
-            'Multi-Select',
-            'CheckBox',
-            'Autocomplete-Select',
-          ];
-          if (in_array($field_metadata['html_type'], $multi_type_fields)) {
-            // Check if the field type is in the list of multi-type fields,
-            // such as multiple select options.
-            if ($field_metadata['html_type'] == 'Autocomplete-Select') {
-              // If the field type is 'Autocomplete-Select', set 'multi' filter.
-              // Base it on whether the serialize attribute is enabled.
-              $filter['multi'] = $field_metadata['serialize'];
-            }
-            else {
-              // For other types, assume it's a multi-select field.
-              $filter['multi'] = TRUE;
-            }
+          if (\CRM_Core_BAO_CustomField::isSerialized($field_metadata)) {
+            $filter['multi'] = TRUE;
           }
 
           return $filter;

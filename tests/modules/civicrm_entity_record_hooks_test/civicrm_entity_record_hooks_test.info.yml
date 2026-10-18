@@ -1,0 +1,8 @@
+name: CiviCRM Entity Record Hooks Test
+type: module
+description: 'Logs the Drupal entity hooks fired for CiviCRM Entity types, records of multi-record custom groups by default, and counts their storages'' loads.'
+package: Testing
+core_version_requirement: ^11.4 || ^12
+dependencies:
+  - civicrm:civicrm
+  - civicrm_entity:civicrm_entity

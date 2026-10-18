@@ -185,6 +185,15 @@ class Api3EntityClient implements CiviEntityClientInterface {
       $params['employer_id'] = $employerId;
       unset($params['current_employer']);
     }
+    // API3 has no value that clears a multi-value Country or StateProvince
+    // custom field: '' stores CiviCRM's list [0], which API3 refuses on the
+    // next save, and a list of one empty item it refuses at once. Such a
+    // clear is left out, and the field keeps its value, as in 4.0.x.
+    foreach ($params as $field => $value) {
+      if ($value === '' && CiviEntityFieldMapper::isMultiValuePlaceField((string) $field)) {
+        unset($params[$field]);
+      }
+    }
     return civicrm_api3($entity, 'create', $params);
   }
 

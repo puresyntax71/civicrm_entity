@@ -3,6 +3,11 @@
 namespace Drupal\civicrm_entity;
 
 use Drupal\Core\Entity\Sql\TableMappingInterface;
+use Drupal\civicrm_entity\Api\CiviEntityApiException;
+use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
+use Drupal\civicrm_entity\Api\MultiRecordCustomValues;
+use Drupal\civicrm_entity\CustomRecord\CustomRecordTableMapping;
+use Drupal\civicrm_entity\Entity\CivicrmCustomRecord;
 use Drupal\civicrm_entity\Entity\CivicrmEntity;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
@@ -58,12 +63,49 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   protected $filterFormatRepository;
 
   /**
+   * Reads the values of multi-record custom fields.
+   */
+  protected MultiRecordCustomValues $multiRecordCustomValues;
+
+  /**
+   * The backend settings, among them whether CiviCRM checks permissions.
+   */
+  protected CiviEntityCapabilityRegistryInterface $capabilityRegistry;
+
+  /**
+   * The writes Drupal has in progress, by entity type.
+   *
+   * Drupal fires the entity hooks for a write it makes itself. CiviCRM then
+   * reports the same write through its pre and post hooks, which name an
+   * entity and an ID, and CiviCrmEventSubscriber builds or loads an entity of
+   * its own from them, never the one Drupal is writing. So a forwarded hook
+   * is recognised by entity type and ID instead, and the subscriber asks
+   * before it loads anything:
+   * - `ids`: the IDs Drupal is updating or deleting, with how many such
+   *   writes of each are open.
+   * - `creates`: one entry per create Drupal has open, innermost last:
+   *   whether its pre hook has been seen, and the IDs of the new entities
+   *   whose post hooks are held until the API call returns the ID of Drupal's
+   *   own.
+   *
+   * Static, so that a subscriber left on CiviCRM's dispatcher by an earlier
+   * container, with that container's storage, still finds them.
+   *
+   * @var array<string, array{ids?: array<string, int>, creates?: list<array{pre: bool, held: string[]}>}>
+   *
+   * @see docs/hook-forwarding-i10-i11.md
+   */
+  protected static array $drupalWrites = [];
+
+  /**
    * {@inheritdoc}
    */
   public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type): static {
     $instance = parent::createInstance($container, $entity_type);
     $instance->setLogger($container->get('logger.channel.civicrm_entity'));
     $instance->civicrmApi = $container->get('civicrm_entity.api');
+    $instance->multiRecordCustomValues = $container->get('civicrm_entity.multi_record_custom_values');
+    $instance->capabilityRegistry = $container->get('civicrm_entity.capability_registry');
     $instance->configFactory = $container->get('config.factory');
     $instance->filterFormatRepository = $container->get(FilterFormatRepositoryInterface::class);
     $instance->cacheBackend = $container->get('cache.civicrm_entity');
@@ -109,7 +151,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
     foreach ($entities as $entity) {
       try {
         $params['id'] = $entity->id();
-        $this->getCiviCrmApi()->delete($this->entityType->get('civicrm_entity'), $params);
+        $this->duringDrupalWrite((string) $entity->id(), fn () => $this->getCiviCrmApi()->delete($this->entityType->get('civicrm_entity'), $params));
       }
       catch (\Exception $e) {
         throw $e;
@@ -154,10 +196,14 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
       return $definition->getName();
     }, $non_base_fields);
 
-    $result = $this->getCiviCrmApi()->save($this->entityType->get('civicrm_entity'), $params);
+    $save = fn () => $this->getCiviCrmApi()->save($this->entityType->get('civicrm_entity'), $params);
+    $result = $entity->isNew()
+      ? $this->duringDrupalCreate($save)
+      : $this->duringDrupalWrite((string) $entity->id(), $save);
     if ($entity->isNew()) {
       $entity->{$this->idKey} = (string) $result['id'];
     }
+    $this->refreshFromCivicrm($entity);
     $this->doSaveFieldItems($entity, $non_base_fields);
 
     return $return;
@@ -180,6 +226,9 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
         ]);
       }
       catch (\Throwable $exception) {
+        if (CiviEntityApiException::isUnauthorizedThrowable($exception)) {
+          return [];
+        }
         throw new EntityStorageException("Unable to enumerate $civicrm_entity_name entities from CiviCRM.", 0, $exception);
       }
       $ids = array_keys($all);
@@ -198,6 +247,27 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
     }
 
     return $entities;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * Not while CiviCRM checks permissions: what loads then is what the current
+   * user may see, and the persistent cache is everyone's.
+   */
+  protected function getFromPersistentCache(?array &$ids = NULL): array {
+    return $this->capabilityRegistry->checkPermissions() ? [] : parent::getFromPersistentCache($ids);
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * @see self::getFromPersistentCache()
+   */
+  protected function setPersistentCache($entities): void {
+    if (!$this->capabilityRegistry->checkPermissions()) {
+      parent::setPersistentCache($entities);
+    }
   }
 
   /**
@@ -225,17 +295,29 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
       'id' => ['IN' => $ids],
       'options' => ['limit' => 0],
     ];
+    // Multi-record custom fields are not a column of the entity; they are
+    // read from the records below. Only the definitions decide which fields
+    // those are, so `api3`, which defines none, reads exactly as before.
+    $multi_record_fields = $this->getMultiRecordFieldDefinitions();
     // The participant API rejects an explicit return list.
     if ($fields && $civicrm_entity_name !== 'participant') {
-      $options['return'] = array_keys($fields);
+      $options['return'] = array_keys(array_diff_key($fields, $multi_record_fields));
     }
 
     try {
       $records = $this->getCiviCrmApi()->get($civicrm_entity_name, $options);
     }
     catch (\Throwable $exception) {
+      // With CiviCRM checking permissions, a refused read means the current
+      // user may not see these entities: none load, as when they do not exist.
+      if (CiviEntityApiException::isUnauthorizedThrowable($exception)) {
+        return [];
+      }
       throw new EntityStorageException("Unable to retrieve $civicrm_entity_name entities from CiviCRM.", 0, $exception);
     }
+    $multi_record_values = $multi_record_fields && $records
+      ? $this->multiRecordCustomValues->load($civicrm_entity_name, $ids)
+      : [];
 
     $entities = [];
     foreach ($records as $record) {
@@ -250,11 +332,105 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
         }
       }
 
+      // Every multi-record field gets a value, an empty list included, so no
+      // entity computes its own.
+      foreach ($multi_record_fields as $name => $definition) {
+        $record[$name] = $this->prepareMultiRecordItems($definition, $multi_record_values[(int) ($record['id'] ?? 0)][$name] ?? []);
+        unset($aliased[$name]);
+      }
+
       $entity = $this->prepareLoadedEntity($record + $aliased);
       $entities[$entity->id()] = $entity;
     }
 
     return $entities;
+  }
+
+  /**
+   * The entity type's multi-record custom fields, keyed by name.
+   *
+   * @return \Drupal\Core\Field\FieldDefinitionInterface[]
+   *   The base fields carrying the multi-record contract.
+   *
+   * @see \Drupal\civicrm_entity\Entity\FieldDefinitionProvider::applyMultiRecordContract()
+   */
+  private function getMultiRecordFieldDefinitions(): array {
+    return array_filter(
+      $this->entityFieldManager->getBaseFieldDefinitions($this->entityTypeId),
+      static fn(FieldDefinitionInterface $definition): bool => (bool) $definition->getSetting('civicrm_entity_multi_record_group'),
+    );
+  }
+
+  /**
+   * Reads one multi-record custom field of a loaded entity.
+   *
+   * The computed item list's fallback, for an entity that did not come
+   * through loadFromCivicrm(), which sets these values for the whole load.
+   *
+   * @return array
+   *   Item values, ready for the field.
+   *
+   * @see \Drupal\civicrm_entity\Plugin\Field\MultiRecordCustomItemListTrait
+   */
+  public function loadMultiRecordFieldValues(ContentEntityInterface $entity, string $field_name): array {
+    $values = $this->multiRecordCustomValues->load($this->entityType->get('civicrm_entity'), [$entity->id()]);
+    return $this->prepareMultiRecordItems($entity->getFieldDefinition($field_name), $values[(int) $entity->id()][$field_name] ?? []);
+  }
+
+  /**
+   * Converts a multi-record custom field's values from CiviCRM to Drupal.
+   *
+   * The same conversions initFieldValues() applies to the entity's own
+   * fields, which skips these: dates to UTC, money cleaned, long text given
+   * the configured format. Applied here, once, so the bulk load and the
+   * computed fallback produce the same items.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $definition
+   *   The field.
+   * @param array $values
+   *   Values as CiviCRM returns them, one per delta.
+   *
+   * @return array
+   *   Item values.
+   */
+  private function prepareMultiRecordItems(FieldDefinitionInterface $definition, array $values): array {
+    $metadata = $definition->getSetting('civicrm_entity_field_metadata') ?: [];
+    $data_type = $metadata['data_type'] ?? NULL;
+    $items = [];
+    foreach ($values as $value) {
+      if ($definition->getType() === 'datetime') {
+        if ($value === 'null') {
+          continue;
+        }
+        $value = is_numeric($value)
+          ? (new \DateTime())->setTimestamp((int) $value)->format(DateTimeItemInterface::DATETIME_STORAGE_FORMAT)
+          : $this->civicrmDateToUtc($definition, (string) $value);
+      }
+      elseif ($definition->getType() === 'text_long') {
+        $value = [
+          'value' => $value,
+          'format' => $this->getConfigFactory()->get('civicrm_entity.settings')->get('filter_format')
+            ?: $this->filterFormatRepository->getFallbackFormatId(),
+        ];
+      }
+      elseif (in_array($data_type, ['Float', 'Money'], TRUE)) {
+        $value = \CRM_Utils_Rule::cleanMoney($value);
+      }
+      $items[] = $value;
+    }
+    return $items;
+  }
+
+  /**
+   * Converts a CiviCRM date or date-time value to Drupal's UTC storage form.
+   *
+   * CiviCRM stores a date-time in the site's timezone; Drupal stores UTC. A
+   * date alone has no timezone and only changes format.
+   */
+  private function civicrmDateToUtc(FieldDefinitionInterface $definition, string $value): string {
+    $datetime_format = $definition->getSetting('datetime_type') === DateTimeItem::DATETIME_TYPE_DATE ? DateTimeItemInterface::DATE_STORAGE_FORMAT : DateTimeItemInterface::DATETIME_STORAGE_FORMAT;
+    $default_timezone = $definition->getSetting('datetime_type') === DateTimeItem::DATETIME_TYPE_DATE ? DateTimeItemInterface::STORAGE_TIMEZONE : $this->getConfigFactory()->get('system.date')->get('timezone.default') ?? date_default_timezone_get();
+    return (new \DateTime($value, new \DateTimeZone($default_timezone)))->setTimezone(new \DateTimeZone('UTC'))->format($datetime_format);
   }
 
   /**
@@ -299,6 +475,9 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
     $entity = new $entity_class([], $this->entityTypeId, $bundle);
     // Use initFieldValues to fix CiviCRM data array to Drupal.
     $this->initFieldValues($entity, $civicrm_entity);
+    if ($entity instanceof CivicrmEntity) {
+      $entity->markLoadedFromCivicrm();
+    }
     return $entity;
   }
 
@@ -456,6 +635,10 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
       if ($definition->getType() == 'metatag_computed') {
         continue;
       }
+      // Already converted by prepareMultiRecordItems().
+      if ($definition->getSetting('civicrm_entity_multi_record_group')) {
+        continue;
+      }
 
       if ($definition->getName() == 'path' && (!$entity->hasLinkTemplate('canonical') || !$entity->hasLinkTemplate('edit-form'))) {
         continue;
@@ -493,10 +676,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
             $item_values[$delta][$main_property_name] = (new \DateTime())->setTimestamp($item[$main_property_name])->format(DateTimeItemInterface::DATETIME_STORAGE_FORMAT);
           }
           else {
-            $datetime_format = $definition->getSetting('datetime_type') === DateTimeItem::DATETIME_TYPE_DATE ? DateTimeItemInterface::DATE_STORAGE_FORMAT : DateTimeItemInterface::DATETIME_STORAGE_FORMAT;
-            $default_timezone = $definition->getSetting('datetime_type') === DateTimeItem::DATETIME_TYPE_DATE ? DateTimeItemInterface::STORAGE_TIMEZONE : \Drupal::config('system.date')->get('timezone.default') ?? date_default_timezone_get();
-            $datetime_value = (new \DateTime($item[$main_property_name], new \DateTimeZone($default_timezone)))->setTimezone(new \DateTimeZone('UTC'))->format($datetime_format);
-            $item_values[$delta][$main_property_name] = $datetime_value;
+            $item_values[$delta][$main_property_name] = $this->civicrmDateToUtc($definition, (string) $item[$main_property_name]);
           }
         }
         $items->setValue($item_values);
@@ -505,6 +685,9 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
 
     // Handle special cases for field definitions.
     foreach ($field_definitions as $definition) {
+      if ($definition->getSetting('civicrm_entity_multi_record_group')) {
+        continue;
+      }
       $data_types = ['Float', 'Money'];
       if (($field_metadata = $definition->getSetting('civicrm_entity_field_metadata')) && isset($field_metadata['custom_group_id']) && in_array($field_metadata['data_type'], $data_types)) {
         $items = $entity->get($definition->getName());
@@ -552,7 +735,9 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
       return $table_mapping;
     }
 
-    $table_mapping_class = DefaultTableMapping::class;
+    // A multi-record group's records sit in its civicrm_value_* table, whose
+    // columns CiviCRM names, not Drupal.
+    $table_mapping_class = $this->entityType->get('civicrm_custom_record') ? CustomRecordTableMapping::class : DefaultTableMapping::class;
     $definitions = $this->entityFieldManager->getFieldStorageDefinitions($this->entityTypeId);
     /** @var \Drupal\Core\Entity\Sql\DefaultTableMapping|\Drupal\Core\Entity\Sql\TemporaryTableMapping $table_mapping */
     $table_mapping = new $table_mapping_class($this->entityType, $definitions);
@@ -804,7 +989,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    * @see \Drupal\Core\Entity\ContentEntityStorageBase::doPreSave
    */
   public function civiPreSave(EntityInterface $entity) {
-    if (!empty($entity->drupal_crud)) {
+    if ($this->isDrupalWritingRecord($entity) || $this->isDrupalWriting($entity) || $this->claimDrupalCreate($entity)) {
       return;
     }
     $this->doPreSave($entity);
@@ -821,7 +1006,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    * @see \Drupal\Core\Entity\ContentEntityStorageBase::doPostSave
    */
   public function civiPostSave(EntityInterface $entity, $update) {
-    if (!empty($entity->drupal_crud)) {
+    if ($this->isDrupalWritingRecord($entity) || $this->isDrupalWriting($entity) || (!$update && $this->holdCreatedId($entity->id()))) {
       return;
     }
     $this->doPostSave($entity, $update);
@@ -836,7 +1021,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    * @see \Drupal\Core\Entity\EntityStorageInterface::delete
    */
   public function civiPreDelete(EntityInterface $entity) {
-    if (!empty($entity->drupal_crud)) {
+    if ($this->isDrupalWritingRecord($entity) || $this->isDrupalWriting($entity)) {
       return;
     }
     CivicrmEntity::preDelete($this, [$entity]);
@@ -852,13 +1037,195 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    * @see \Drupal\Core\Entity\EntityStorageInterface::delete
    */
   public function civiPostDelete(EntityInterface $entity) {
-    if (!empty($entity->drupal_crud)) {
+    if ($this->isDrupalWritingRecord($entity) || $this->isDrupalWriting($entity)) {
       return;
     }
     $this->doDeleteFieldItems([$entity]);
     $this->resetCache([$entity->id()]);
     CivicrmEntity::postDelete($this, [$entity]);
     $this->invokeHook('delete', $entity);
+  }
+
+  /**
+   * Whether a CiviCRM hook for an ID reports an update or delete by Drupal.
+   *
+   * Drupal fires the hooks of its own write, so the hook is not forwarded and
+   * nothing needs loading for it.
+   *
+   * @param int|string $id
+   *   The ID CiviCRM's hook names.
+   *
+   * @see self::$drupalWrites
+   */
+  public function isDrupalWritingId(int|string $id): bool {
+    return isset(self::$drupalWrites[$this->entityTypeId]['ids'][(string) $id]);
+  }
+
+  /**
+   * Holds the post hook of a new entity while Drupal has a create open.
+   *
+   * Only the ID is held. The entity is loaded once the API call returns, and
+   * only if its hook is then forwarded: Drupal's own create never is.
+   *
+   * @param int|string $id
+   *   The ID of the new entity.
+   *
+   * @return bool
+   *   TRUE if the hook is held, and so not to be forwarded now.
+   *
+   * @see self::duringDrupalCreate()
+   */
+  public function holdCreatedId(int|string $id): bool {
+    $open = array_key_last(self::$drupalWrites[$this->entityTypeId]['creates'] ?? []);
+    if ($open === NULL) {
+      return FALSE;
+    }
+    self::$drupalWrites[$this->entityTypeId]['creates'][$open]['held'][] = (string) $id;
+    return TRUE;
+  }
+
+  /**
+   * Whether Drupal is itself saving or deleting a record of this group.
+   *
+   * The drupal_crud flag is on the entity being written, and a CiviCRM hook
+   * forwarded while it is written loads the record afresh, without it. A
+   * record's hooks would then fire twice.
+   *
+   * @see \Drupal\civicrm_entity\Entity\CivicrmCustomRecord::isDrupalWriting()
+   */
+  private function isDrupalWritingRecord(EntityInterface $entity): bool {
+    return $entity instanceof CivicrmCustomRecord && CivicrmCustomRecord::isDrupalWriting();
+  }
+
+  /**
+   * Runs Drupal's update or delete of one entity in CiviCRM.
+   *
+   * CiviCRM's hooks for that ID are Drupal's own write while it runs, a
+   * contact's move to the trash included.
+   *
+   * @see self::$drupalWrites
+   */
+  private function duringDrupalWrite(string $id, callable $write): mixed {
+    self::$drupalWrites[$this->entityTypeId]['ids'][$id] = (self::$drupalWrites[$this->entityTypeId]['ids'][$id] ?? 0) + 1;
+    try {
+      return $write();
+    }
+    finally {
+      if (--self::$drupalWrites[$this->entityTypeId]['ids'][$id] === 0) {
+        unset(self::$drupalWrites[$this->entityTypeId]['ids'][$id]);
+      }
+    }
+  }
+
+  /**
+   * Runs Drupal's create of an entity in CiviCRM.
+   *
+   * The first pre hook for a new entity of the type is Drupal's own: CiviCRM
+   * fires it before anything the write does. The post hooks of new entities
+   * are held until the API call returns the new ID, because CiviCRM may create
+   * another entity of the same type inside the write -- an individual's
+   * current employer is created as an organization -- and its hooks are
+   * forwarded. If the write fails, the held entities that still exist are
+   * forwarded: the failure may have come after one was kept.
+   *
+   * @see self::$drupalWrites
+   */
+  private function duringDrupalCreate(callable $create): mixed {
+    self::$drupalWrites[$this->entityTypeId]['creates'][] = ['pre' => FALSE, 'held' => []];
+    $created = NULL;
+    try {
+      $result = $create();
+      $created = (string) ($result['id'] ?? '');
+      return $result;
+    }
+    finally {
+      $held = array_pop(self::$drupalWrites[$this->entityTypeId]['creates'])['held'];
+      foreach ($held as $id) {
+        if ($created !== NULL) {
+          if ($id !== $created && ($entity = $this->loadHeld($id))) {
+            $this->doPostSave($entity, FALSE);
+          }
+          continue;
+        }
+        try {
+          if ($entity = $this->loadHeld($id)) {
+            $this->doPostSave($entity, FALSE);
+          }
+        }
+        catch (\Throwable $exception) {
+          // The write's own exception is the one to report.
+          $this->logger?->error('Could not forward the insert of @type @id after a failed create: @message', [
+            '@type' => $this->entityTypeId,
+            '@id' => $id,
+            '@message' => $exception->getMessage(),
+          ]);
+        }
+      }
+    }
+  }
+
+  /**
+   * Loads a new entity whose post hook was held, as CiviCRM now holds it.
+   *
+   * A create CiviCRM rolled back is not found.
+   */
+  private function loadHeld(string $id): ?EntityInterface {
+    $this->resetCache([$id]);
+    return $this->load($id);
+  }
+
+  /**
+   * Whether a CiviCRM hook reports an update or delete Drupal is making.
+   */
+  private function isDrupalWriting(EntityInterface $entity): bool {
+    return !$entity->isNew() && $this->isDrupalWritingId($entity->id());
+  }
+
+  /**
+   * Whether a CiviCRM pre hook for a new entity is Drupal's own create.
+   */
+  private function claimDrupalCreate(EntityInterface $entity): bool {
+    $open = array_key_last(self::$drupalWrites[$this->entityTypeId]['creates'] ?? []);
+    if (!$entity->isNew() || $open === NULL || self::$drupalWrites[$this->entityTypeId]['creates'][$open]['pre']) {
+      return FALSE;
+    }
+    self::$drupalWrites[$this->entityTypeId]['creates'][$open]['pre'] = TRUE;
+    return TRUE;
+  }
+
+  /**
+   * Copies the saved values back from CiviCRM onto the entity Drupal saved.
+   *
+   * CiviCRM computes some values as it saves, such as a contact's display and
+   * sort names, and normalises others. Drupal's post-save hooks then see the
+   * entity as CiviCRM holds it, as the copy CiviCRM's own hooks loaded did.
+   * A value CiviCRM does not return is left as Drupal set it, since a field
+   * the read cannot see must not be emptied.
+   */
+  private function refreshFromCivicrm(EntityInterface $entity): void {
+    try {
+      $saved = $this->loadFromCivicrm([$entity->id()])[$entity->id()] ?? NULL;
+    }
+    catch (\Throwable $exception) {
+      $this->logger?->warning('Could not read back @type @id after saving it: @message', [
+        '@type' => $this->entityTypeId,
+        '@id' => $entity->id(),
+        '@message' => $exception->getMessage(),
+      ]);
+      return;
+    }
+    if (!$saved instanceof ContentEntityInterface || !$entity instanceof ContentEntityInterface) {
+      return;
+    }
+    foreach ($this->entityFieldManager->getBaseFieldDefinitions($this->entityTypeId) as $name => $definition) {
+      if ($definition->isComputed() || !$saved->hasField($name) || $saved->get($name)->isEmpty()) {
+        continue;
+      }
+      $entity->set($name, $saved->get($name)->getValue());
+    }
+    if ($entity instanceof CivicrmEntity) {
+      $entity->markLoadedFromCivicrm();
+    }
   }
 
   /**

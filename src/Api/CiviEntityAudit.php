@@ -4,7 +4,9 @@ namespace Drupal\civicrm_entity\Api;
 
 use Drupal\civicrm_entity\Api\Write\Api4WriteAdapterCollection;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Entity\EntityLastInstalledSchemaRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\views\ViewsData;
 use Drupal\civicrm_entity\Schema\CiviEntitySchemaManifest;
@@ -59,7 +61,45 @@ class CiviEntityAudit {
     protected Api4WriteAdapterCollection $writeAdapters,
     protected ?CiviEntityReviewedSchema $reviewedSchema = NULL,
     protected ?ViewsData $viewsData = NULL,
+    protected ?EntityLastInstalledSchemaRepositoryInterface $lastInstalledSchemaRepository = NULL,
   ) {
+  }
+
+  /**
+   * Describes the record types of multi-record custom groups.
+   *
+   * They are not in the capability maps getRows() reports on: each is named
+   * after a group, and they exist in `auto` and `api4_native` only.
+   *
+   * @return array<int, array>
+   *   One row per record type: `entity_type`, `group`, `title`, `parent`,
+   *   `table`, `fields` (how many), `installed` (NULL when unknown) and
+   *   `pages` (whether its parent's pages, and so its own, are enabled).
+   *
+   * @see docs/multi-record-phase-2-plan.md
+   */
+  public function getCustomRecordRows(): array {
+    $rows = [];
+    foreach (SupportedEntities::getInfo() as $entity_type_id => $info) {
+      if (!isset($info['custom record'])) {
+        continue;
+      }
+      $record = $info['custom record'];
+      $definition = $this->entityTypeManager->getDefinition($entity_type_id, FALSE);
+      $rows[] = [
+        'entity_type' => $entity_type_id,
+        'group' => $record['group_name'],
+        'title' => (string) $record['title'],
+        'parent' => $record['parent'],
+        'table' => $record['table_name'],
+        'fields' => count($record['fields']),
+        'installed' => $this->lastInstalledSchemaRepository
+          ? $this->lastInstalledSchemaRepository->getLastInstalledDefinition($entity_type_id) !== NULL
+          : NULL,
+        'pages' => (bool) $definition?->get('civicrm_entity_ui_exposed'),
+      ];
+    }
+    return $rows;
   }
 
   /**

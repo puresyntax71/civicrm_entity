@@ -34,4 +34,23 @@ interface CacheInvalidatorInterface {
    */
   public function invalidateMetadata(): void;
 
+  /**
+   * Invalidates everything derived from CiviCRM's custom groups and fields.
+   *
+   * Beyond the metadata: the entity types, their field definitions, typed data
+   * and Views data. A group or field adds fields to the entity it extends or
+   * takes them away, and a multi-record group's record type comes and goes
+   * with it.
+   */
+  public function invalidateSchema(): void;
+
+  /**
+   * Flushes CiviCRM's cached metadata, and everything derived from it.
+   *
+   * CiviCRM caches its groups and fields, and a change made to its tables
+   * directly -- a database restore or import, an SQL edit -- reaches that
+   * cache only when CiviCRM's caches are next flushed.
+   */
+  public function refreshMetadata(): void;
+
 }

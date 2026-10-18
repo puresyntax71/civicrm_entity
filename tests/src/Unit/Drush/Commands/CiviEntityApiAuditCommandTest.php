@@ -286,6 +286,39 @@ final class CiviEntityApiAuditCommandTest extends TestCase {
   }
 
   /**
+   * The record types of multi-record custom groups are listed too.
+   *
+   * @covers ::execute
+   */
+  public function testListsCustomRecordTypes(): void {
+    $record = [
+      'entity_type' => 'civicrm_cv_awards',
+      'group' => 'Awards',
+      'title' => 'Awards',
+      'parent' => 'civicrm_contact',
+      'table' => 'civicrm_value_awards_4',
+      'fields' => 3,
+      'installed' => FALSE,
+      'pages' => TRUE,
+    ];
+    $audit = $this->createStub(CiviEntityAudit::class);
+    $audit->method('getRows')->willReturn([]);
+    $audit->method('getCustomRecordRows')->willReturn([$record]);
+
+    $tester = new CommandTester($this->command($audit));
+    $this->assertSame(Command::SUCCESS, $tester->execute([]));
+    $display = $tester->getDisplay();
+    $this->assertStringContainsString('civicrm_cv_awards', $display);
+    $this->assertStringContainsString('civicrm_value_awards_4', $display);
+    $this->assertStringContainsString('1 record types of multi-record custom groups', $display);
+
+    $tester = new CommandTester($this->command($audit));
+    $tester->execute(['--format' => 'json']);
+    $report = json_decode(trim($tester->getDisplay()), TRUE, 512, JSON_THROW_ON_ERROR);
+    $this->assertSame([$record], $report['custom_record_types']);
+  }
+
+  /**
    * Creates the command with an installer that must stay unused by defaults.
    */
   private function command(CiviEntityAudit $audit): CiviEntityApiAuditCommand {

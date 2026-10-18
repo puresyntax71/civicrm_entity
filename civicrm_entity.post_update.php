@@ -218,3 +218,121 @@ function civicrm_entity_post_update_5003_report_integration_submodules(): ?strin
 
   return $messages ? implode(' ', $messages) : NULL;
 }
+
+/**
+ * Fixes the text area settings of saved CiviCRM form displays.
+ *
+ * FieldDefinitionProvider put CiviCRM's row count for a long text field at the
+ * top of its default form display component, where no widget reads it and no
+ * configuration schema allows it, and a form display saved from those defaults
+ * kept it. The count now goes into the widget's settings, and the
+ * `civicrm_entity_textarea` widget has a schema for them. A display saved
+ * before that holds the widget's row count as a string.
+ *
+ * Removes the misplaced key and saves each display it touches, or that has
+ * such a widget, which casts the settings to the schema. Their values are
+ * left as they are: they are what the forms already show.
+ *
+ * Edits the stored configuration rather than saving the displays as entities,
+ * which would build their field definitions from CiviCRM's metadata for a
+ * change that needs none.
+ */
+function civicrm_entity_post_update_5004_text_area_widget_settings(): ?string {
+  $configFactory = \Drupal::configFactory();
+  $updated = [];
+  foreach ($configFactory->listAll('core.entity_form_display.civicrm_') as $name) {
+    $config = $configFactory->getEditable($name);
+    $save = FALSE;
+    foreach ($config->get('content') ?? [] as $field => $component) {
+      if (!is_array($component)) {
+        continue;
+      }
+      if (array_key_exists('rows', $component)) {
+        $config->clear("content.$field.rows");
+        $save = TRUE;
+      }
+      if (($component['type'] ?? NULL) === 'civicrm_entity_textarea' && !is_int($component['settings']['rows'] ?? 0)) {
+        $save = TRUE;
+      }
+    }
+    if ($save) {
+      // Untrusted, so that the settings are cast to their schema.
+      $config->save();
+      $updated[] = $name;
+    }
+  }
+  return $updated ? 'Updated the text area settings of: ' . implode(', ', $updated) . '.' : NULL;
+}
+
+/**
+ * Casts the options of saved Views to the schema their plugins now have.
+ *
+ * Several Views plugins had no configuration schema for their options, so a
+ * View saved with them kept the options as the form sent them: numbers and
+ * flags as strings, flags as integers. Each View that uses one is saved again,
+ * untrusted, which casts the options to the schema; their values stay.
+ *
+ * A View that will not save is named rather than failing the update.
+ */
+function civicrm_entity_post_update_5005_cast_views_plugin_options(): ?string {
+  $plugins = [
+    'civicrm_entity_custom_field',
+    'civicrm_entity_activity_end_datetime',
+    'civicrm_entity_mailing_event',
+    'civicrm_entity_mailing_event_opened_rate',
+    'civicrm_entity_distance',
+    'civicrm_entity_civicrm_activity_contact_record',
+    'civicrm_entity_civicrm_address_proximity',
+    'civicrm_entity_activity_contact',
+    'civicrm_entity_civicrm_contact_user',
+    'civicrm_entity_civicrm_relationship',
+    'civicrm_entity_reverse_location',
+    'civicrm_entity_reverse_location_phone',
+    'civicrm_entity_reverse_website_type',
+    'civicrm_entity_contact_checksum',
+    'civicrm_views_query',
+    'current_user_contact_subtype',
+    'entity:civicrm_contact',
+    // The formatters a custom field's Views handler defaults to.
+    'civicrm_entity_custom_multi_value',
+    'civicrm_entity_contact_reference',
+  ];
+  $uses = static function (array $options) use (&$uses, $plugins): bool {
+    foreach ($options as $key => $value) {
+      if (is_array($value) ? $uses($value) : in_array($key, ['plugin_id', 'type', 'default_argument_type'], TRUE) && in_array($value, $plugins, TRUE)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  };
+
+  $configFactory = \Drupal::configFactory();
+  $updated = [];
+  $failed = [];
+  foreach ($configFactory->listAll('views.view.') as $name) {
+    $config = $configFactory->getEditable($name);
+    if (!$uses($config->get('display') ?? [])) {
+      continue;
+    }
+    $before = $config->getRawData();
+    try {
+      $config->save();
+    }
+    catch (\Throwable $throwable) {
+      $failed[] = "$name ({$throwable->getMessage()})";
+      continue;
+    }
+    if ($config->getRawData() !== $before) {
+      $updated[] = $name;
+    }
+  }
+
+  $messages = [];
+  if ($updated) {
+    $messages[] = 'Cast the CiviCRM Entity plugin options of: ' . implode(', ', $updated) . '.';
+  }
+  if ($failed) {
+    $messages[] = 'Could not save: ' . implode('; ', $failed) . '.';
+  }
+  return $messages ? implode(' ', $messages) : NULL;
+}

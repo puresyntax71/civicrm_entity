@@ -3,6 +3,7 @@
 namespace Drupal\civicrm_entity\Plugin\views\query;
 
 use Drupal\civicrm\Civicrm;
+use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Core\Database\Database;
 use Drupal\Core\Database\Query\Select;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -76,7 +77,26 @@ class CivicrmSql extends Sql {
     assert($query instanceof Select);
     $connection = Database::getConnection();
 
+    // A multi-record group's records have a Views table named after their
+    // entity type; the rows are in the group's civicrm_value_* table. Named
+    // as it is in the CiviCRM database, as QueryHooks::viewsQueryAlter() names
+    // CiviCRM tables -- which it has already done to a joined record table,
+    // so the name is compared without its database.
+    $record_tables = [];
+    foreach (SupportedEntities::getInfo() as $entity_type_id => $info) {
+      if (isset($info['custom record']['table_name'])) {
+        $record_tables[$entity_type_id] = $info['custom record']['table_name'];
+      }
+    }
+    $civicrm_connection = $record_tables ? Database::getConnection('default', drupal_valid_test_ua() ? 'civicrm_test' : 'civicrm') : NULL;
+
     foreach ($query->getTables() as &$table) {
+      if ($civicrm_connection && is_string($table['table'])) {
+        $name = str_contains($table['table'], '.') ? substr($table['table'], strrpos($table['table'], '.') + 1) : $table['table'];
+        if (isset($record_tables[$name])) {
+          $table['table'] = $civicrm_connection->getFullQualifiedTableName($record_tables[$name]);
+        }
+      }
       // If the table is not prefixed with civicrm_, assume it is a Drupal table
       // and convert it to a fully qualified table name. But, make sure it has
       // not already been converted.
@@ -86,6 +106,22 @@ class CivicrmSql extends Sql {
       }
     }
     return $query;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * A related entity that did not load is left out, as core leaves out one
+   * for the row itself. Core sets NULL instead, and getCacheTags() then calls
+   * a method on it. CiviCRM refuses to load what the current user may not see
+   * while it checks permissions, so a row can relate to such an entity.
+   */
+  protected function assignEntitiesToResult($ids, array $entities, array $results): array {
+    $results = parent::assignEntitiesToResult($ids, $entities, $results);
+    foreach ($results as $result) {
+      $result->_relationship_entities = array_filter($result->_relationship_entities);
+    }
+    return $results;
   }
 
 }

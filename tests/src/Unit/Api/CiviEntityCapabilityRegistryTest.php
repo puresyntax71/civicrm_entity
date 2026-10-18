@@ -368,12 +368,67 @@ class CiviEntityCapabilityRegistryTest extends UnitTestCase {
   }
 
   /**
+   * A multi-record group's records route to API4 in both API4 modes.
+   *
+   * The group is named Field on purpose: compacted, `Custom_Field` reads as
+   * CustomField, and must still resolve to the group's records.
+   *
+   * @covers ::getDefinition
+   * @covers ::getBackend
+   */
+  #[AllowMockObjectsWithoutExpectations]
+  #[DataProvider('backendModeProvider')]
+  public function testCustomRecordEntitiesRouteToApi4(string $mode): void {
+    $registry = $this->registry($mode, NULL, ['getCustomRecordGroup']);
+    $registry->method('getCustomRecordGroup')->willReturnCallback(
+      static fn(string $entity): ?array => $entity === 'Custom_Field'
+        ? ['name' => 'Field', 'api4' => 'Custom_Field', 'fields' => ['custom_5' => 'title']]
+        : NULL,
+    );
+
+    $definition = $registry->getDefinition('Custom_Field');
+    $this->assertSame('Custom_Field', $definition['api3']);
+    $this->assertSame('Custom_Field', $definition['api4']);
+    $this->assertSame('Field', $definition['custom_record']);
+    $this->assertFalse($definition['discovered']);
+
+    foreach (['get', 'create', 'update', 'delete'] as $operation) {
+      $this->assertSame($mode === 'api3' ? 'api3' : 'api4', $registry->getBackend('Custom_Field', $operation), "Custom_Field.$operation in $mode mode");
+    }
+    // The core entities keep their own definitions.
+    $this->assertSame('custom_field', $registry->getDefinition('CustomField')['api3']);
+    $this->assertSame('custom_field', $registry->getDefinition('custom_field')['api3']);
+    $this->assertArrayNotHasKey('custom_record', $registry->getDefinition('custom_field'));
+  }
+
+  /**
+   * Only the `Custom_` spelling asks CiviCRM for a group.
+   *
+   * Every definition lookup passes through the check, so any other name must
+   * be answered without booting CiviCRM.
+   *
+   * @covers ::getCustomRecordGroup
+   */
+  public function testOnlyCustomPrefixLooksUpGroups(): void {
+    $civicrm = $this->createMock(Civicrm::class);
+    $civicrm->expects($this->never())->method('initialize');
+    $config = $this->createStub(ImmutableConfig::class);
+    $configFactory = $this->createStub(ConfigFactoryInterface::class);
+    $configFactory->method('get')->willReturn($config);
+    $registry = new CiviEntityCapabilityRegistry($civicrm, $configFactory, $this->createStub(StateInterface::class));
+
+    foreach (['Custom_', 'custom_field', 'CustomField', 'custom_value', 'contact', 'CUSTOM_awards'] as $entity) {
+      $this->assertNull($registry->getCustomRecordGroup($entity), $entity);
+    }
+  }
+
+  /**
    * Builds a registry whose API4 discovery is limited to the given names.
    *
    * Passing NULL means every API4 entity is available, which is what the
    * mode-routing tests want: they are asserting policy, not discovery.
    */
-  private function registry(string $mode, ?array $availableApi4Entities = NULL) {
+  private function registry(string $mode, ?array $availableApi4Entities = NULL, array $extraMockedMethods = []) {
     $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturn($mode);
     $configFactory = $this->createStub(ConfigFactoryInterface::class);
@@ -383,7 +438,7 @@ class CiviEntityCapabilityRegistryTest extends UnitTestCase {
 
     $registry = $this->getMockBuilder(CiviEntityCapabilityRegistry::class)
       ->setConstructorArgs([$this->createStub(Civicrm::class), $configFactory, $state])
-      ->onlyMethods(['hasApi4Action', 'isApi4EntityAvailable'])
+      ->onlyMethods(['hasApi4Action', 'isApi4EntityAvailable', ...$extraMockedMethods])
       ->getMock();
     $registry->method('hasApi4Action')->willReturn(TRUE);
     $registry->method('isApi4EntityAvailable')->willReturnCallback(

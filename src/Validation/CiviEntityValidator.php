@@ -266,6 +266,10 @@ class CiviEntityValidator implements CiviEntityValidatorInterface {
       }
     }
     foreach ((array) $value as $candidate) {
+      // A boolean's options are 0 and 1, and (string) FALSE is ''.
+      if (is_bool($candidate)) {
+        $candidate = (int) $candidate;
+      }
       if (is_scalar($candidate) && !in_array((string) $candidate, $allowed, TRUE)) {
         $errors[$fieldName] = $this->error(
           ':' . $fieldName . ' is not a valid option.',

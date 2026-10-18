@@ -264,6 +264,55 @@ services:
     class: Drupal\civicrm_entity\Entity\FieldDefinitionProvider
     autowire: true
 
+  civicrm_entity.multi_record_custom_values:
+    class: Drupal\civicrm_entity\Api\MultiRecordCustomValues
+    autowire: true
+    arguments:
+      $civicrm: '@civicrm'
+      $logger: '@logger.channel.civicrm_entity'
+
+  Drupal\civicrm_entity\Api\MultiRecordCustomValues: '@civicrm_entity.multi_record_custom_values'
+
+  civicrm_entity.custom_record_types:
+    class: Drupal\civicrm_entity\CustomRecord\CustomRecordTypeRegistry
+    autowire: true
+    arguments:
+      $civicrm: '@civicrm'
+
+  Drupal\civicrm_entity\CustomRecord\CustomRecordTypeRegistry: '@civicrm_entity.custom_record_types'
+
+  civicrm_entity.custom_group_access:
+    class: Drupal\civicrm_entity\Access\CustomGroupAccess
+    arguments:
+      $civicrm: '@civicrm'
+
+  Drupal\civicrm_entity\Access\CustomGroupAccess: '@civicrm_entity.custom_group_access'
+
+  civicrm_entity.custom_record_type_synchronizer:
+    class: Drupal\civicrm_entity\CustomRecord\CustomRecordTypeSynchronizer
+    autowire: true
+    arguments:
+      $logger: '@logger.channel.civicrm_entity'
+
+  Drupal\civicrm_entity\CustomRecord\CustomRecordTypeSynchronizer: '@civicrm_entity.custom_record_type_synchronizer'
+
+  civicrm_entity.missing_record_type_route_enhancer:
+    class: Drupal\civicrm_entity\Routing\MissingRecordTypeRouteEnhancer
+    autowire: true
+    tags:
+      # Before parameter conversion (5000).
+      - { name: route_enhancer, priority: 6000 }
+
+  civicrm_entity.custom_record_hook_subscriber:
+    class: Drupal\civicrm_entity\CustomRecord\CustomRecordHookSubscriber
+    autoconfigure: false
+    arguments:
+      $configFactory: '@config.factory'
+      $entityTypeManager: '@entity_type.manager'
+      $logger: '@logger.channel.civicrm_entity'
+    tags:
+      - { name: civicrm.event_subscriber }
+
   entity.query.civicrm_entity:
     class: '\Drupal\civicrm_entity\Entity\Query\CiviCRM\QueryFactory'
     autowire: true
@@ -296,4 +345,8 @@ services:
 
   Drupal\civicrm_entity\Hook\CacheHooks:
     class: Drupal\civicrm_entity\Hook\CacheHooks
+    autowire: true
+
+  Drupal\civicrm_entity\Hook\FieldWidgetHooks:
+    class: Drupal\civicrm_entity\Hook\FieldWidgetHooks
     autowire: true

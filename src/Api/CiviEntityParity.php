@@ -494,12 +494,15 @@ class CiviEntityParity {
       return ['status' => 'error', 'error' => $throwable->getMessage(), 'values' => []];
     }
     // Both APIs answer with the field ID as the key and the records under
-    // numeric offsets beside it; the ID itself is not one of the values.
+    // numeric offsets beside it; the ID itself is not one of the values. The
+    // offsets are kept: for a multi-record group each is the record's id,
+    // which the Views field handler relies on. Comparing the values alone
+    // hid an adapter that numbered them from 0.
     $values = [];
     foreach ((array) $result as $record) {
       foreach ((array) $record as $key => $value) {
         if (is_int($key) || (is_string($key) && ctype_digit($key))) {
-          $values[] = $value;
+          $values[(int) $key] = $value;
         }
       }
     }
@@ -680,9 +683,10 @@ class CiviEntityParity {
       return [];
     }
     // A multi-record custom field has no single value for the record: API3
-    // hands back whichever row it considers latest and API4 hands back
-    // nothing, and neither is what the field means. The module reads those
-    // through CustomValue. So they are not declared fields for this purpose.
+    // hands back whichever row it considers latest, and the entity read
+    // leaves the field out in every other mode, where the storage fills it
+    // from the records instead. The CustomValue comparison covers the values.
+    // So they are not declared fields for this purpose.
     return array_values(array_filter($names, function (string $name): bool {
       if (!preg_match('/^custom_\d+$/', $name)) {
         return TRUE;
@@ -1116,6 +1120,11 @@ class CiviEntityParity {
   private function entityNames(?array $only): array {
     $names = [];
     foreach (SupportedEntities::getInfo() as $ceType => $info) {
+      // A multi-record group's records exist in API4 alone: there is no API3
+      // reading to compare.
+      if (!empty($info['custom record'])) {
+        continue;
+      }
       if ($only !== NULL && !in_array($ceType, $only, TRUE) && !in_array($info['civicrm entity name'] ?? '', $only, TRUE)) {
         continue;
       }

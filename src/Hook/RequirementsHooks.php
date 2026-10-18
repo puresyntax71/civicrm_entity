@@ -3,6 +3,7 @@
 namespace Drupal\civicrm_entity\Hook;
 
 use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
+use Drupal\civicrm_entity\CustomRecord\CustomRecordTypeSynchronizer;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Extension\ModuleHandlerInterface;
@@ -11,6 +12,7 @@ use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Routing\UrlGeneratorInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\filter\FilterFormatRepositoryInterface;
 
 /**
  * Status report entries for the API3/API4 compatibility layer.
@@ -42,6 +44,8 @@ class RequirementsHooks {
     protected ModuleHandlerInterface $moduleHandler,
     protected ModuleExtensionList $moduleExtensionList,
     protected UrlGeneratorInterface $urlGenerator,
+    protected ?CustomRecordTypeSynchronizer $customRecordTypeSynchronizer = NULL,
+    protected ?FilterFormatRepositoryInterface $filterFormatRepository = NULL,
   ) {
   }
 
@@ -121,6 +125,39 @@ class RequirementsHooks {
       ];
     }
 
+    // Configuration naming a multi-record group's record type which no longer
+    // exists is kept rather than deleted (decision 4 in
+    // docs/multi-record-custom-groups.md), so it has to be pointed out.
+    if ($orphaned = $this->customRecordTypeSynchronizer?->getOrphanedConfiguration()) {
+      $requirements['civicrm_entity_custom_record_orphans'] = [
+        'title' => $this->t('CiviCRM Entity custom record types'),
+        'value' => $this->formatPlural(
+          count($orphaned),
+          '1 configuration item names a missing record type',
+          '@count configuration items name missing record types',
+        ),
+        'description' => $this->t('These name the records of a multi-record custom group that is disabled, deleted or has no fields, or whose records have no entity type in the selected API backend mode: record types exist in <code>auto</code> and <code>api4_native</code> only. They are kept, and work again when the group or the mode returns: @names', [
+          '@names' => implode(', ', $orphaned),
+        ]),
+        'severity' => RequirementSeverity::Warning,
+      ];
+    }
+
+    // A new site renders rich text through Basic HTML where there is one (punch
+    // list J6). One upgraded from 4.0.x keeps the setting it had, and the
+    // fallback format may show the HTML as tags.
+    if (!$config->get('filter_format') && ($fallback = $this->getEscapingFallbackFormat())) {
+      $requirements['civicrm_entity_filter_format'] = [
+        'title' => $this->t('CiviCRM Entity text format'),
+        'value' => $this->t('Not chosen'),
+        'description' => $this->t('Rich text from CiviCRM, such as event descriptions, is shown with its HTML tags: no text format is chosen for it, and the fallback format, %format, escapes HTML. Choose one on the <a href=":url">settings form</a>.', [
+          '%format' => $fallback,
+          ':url' => $this->urlGenerator->generateFromRoute('civicrm_entity.settings'),
+        ]),
+        'severity' => RequirementSeverity::Warning,
+      ];
+    }
+
     if ($available = $this->getAvailableIntegrations()) {
       $requirements['civicrm_entity_integrations'] = [
         'title' => $this->t('CiviCRM Entity integrations'),
@@ -137,6 +174,26 @@ class RequirementsHooks {
     }
 
     return $requirements;
+  }
+
+  /**
+   * Gets the fallback format's label if it escapes HTML and has an alternative.
+   *
+   * Without an alternative there is nothing to choose, and nothing that would
+   * clear the warning.
+   */
+  protected function getEscapingFallbackFormat(): ?string {
+    $fallbackId = $this->filterFormatRepository?->getFallbackFormatId();
+    if ($fallbackId === NULL) {
+      return NULL;
+    }
+    $formats = $this->filterFormatRepository->getAllFormats();
+    $restrictions = isset($formats[$fallbackId]) ? $formats[$fallbackId]->getHtmlRestrictions() : FALSE;
+    // Escaping allows no element at all.
+    if (count($formats) < 2 || !is_array($restrictions) || ($restrictions['allowed'] ?? NULL) !== []) {
+      return NULL;
+    }
+    return $formats[$fallbackId]->label();
   }
 
   /**

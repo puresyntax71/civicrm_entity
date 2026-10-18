@@ -140,6 +140,7 @@ class CivicrmEntitySettings extends ConfigFormBase {
     $form['filter_format'] = [
       '#type' => 'select',
       '#title' => $this->t('Text format'),
+      '#description' => $this->t("Rich text from CiviCRM, such as event descriptions, is shown and edited in this format. A value with markup the format's text editor would remove is edited as HTML."),
       '#options' => array_map(function (FilterFormatInterface $filter) {
         return $filter->label();
       }, $formats),
@@ -148,7 +149,18 @@ class CivicrmEntitySettings extends ConfigFormBase {
       '#attributes' => ['class' => ['filter-list']],
     ];
 
-    $civicrm_entity_types = SupportedEntities::getInfo();
+    // A multi-record group's records follow the type the group extends, so
+    // they are neither enabled nor have hooks switched off on their own.
+    $civicrm_entity_types = array_filter(
+      SupportedEntities::getInfo(),
+      static fn(array $info): bool => empty($info['custom record']),
+    );
+    $record_titles = [];
+    foreach (SupportedEntities::getInfo() as $info) {
+      if (isset($info['custom record'])) {
+        $record_titles[$info['custom record']['parent']][] = $info['custom record']['title'];
+      }
+    }
 
     $form['enabled_entity_types'] = [
       '#tree' => TRUE,
@@ -168,6 +180,15 @@ class CivicrmEntitySettings extends ConfigFormBase {
         '#title' => $entity_info['civicrm entity label'],
         '#default_value' => in_array($key, $enabled_entity_types),
       ];
+      $records = $record_titles[$key] ?? [];
+      if ($records) {
+        $form['enabled_entity_types'][$key]['enabled']['#description'] = $this->formatPlural(
+          count($records),
+          'Also the records of the multi-record custom group @groups, with the same pages.',
+          'Also the records of the multi-record custom groups @groups, with the same pages.',
+          ['@groups' => implode(', ', $records)],
+        );
+      }
 
       $form['enabled_entity_types'][$key]['enable_links'] = [
         '#states' => [
@@ -215,9 +236,9 @@ class CivicrmEntitySettings extends ConfigFormBase {
       '#default_value' => $config->get('api_backend') ?: CiviEntityCapabilityRegistryInterface::MODE_FALLBACK,
       '#description' => $this->t('This setting decides two separate things: which CiviCRM API runs each operation, and which field names and types Drupal sees. The first two options all keep the historical Drupal field names, so you can move between them freely. API4 native mode does not, and changing into or out of it changes this site&#039;s entity schema.'),
     ];
-    $form['advanced_settings']['api_backend'][CiviEntityCapabilityRegistryInterface::MODE_AUTO]['#description'] = $this->t('Routes each operation to API4 or API3 before it runs, using the compatibility table below and live API4 discovery. Drupal field names and types are unchanged. An operation is never retried on the other API once it has started.');
+    $form['advanced_settings']['api_backend'][CiviEntityCapabilityRegistryInterface::MODE_AUTO]['#description'] = $this->t('Routes each operation to API4 or API3 before it runs, using the compatibility table below and live API4 discovery. Drupal field names and types are unchanged, except that a multi-record custom group&#039;s fields list every record&#039;s value and are read-only. An operation is never retried on the other API once it has started.');
     $form['advanced_settings']['api_backend'][CiviEntityCapabilityRegistryInterface::MODE_API3]['#description'] = $this->t('Runs every record operation through the API3 compatibility client. This is the historical behaviour, the mode to fall back to if an API4 route misbehaves, and what a site upgraded from a release before this setting existed runs until an administrator chooses otherwise. Drupal field names and types are unchanged. Field metadata and CiviCRM settings are still read through API4 and the DAO layer, which every supported CiviCRM provides.');
-    $form['advanced_settings']['api_backend'][CiviEntityCapabilityRegistryInterface::MODE_API4_NATIVE]['#description'] = $this->t('API4 only, with no API3 compatibility at all. Field names, types and option lists come straight from API4 getFields. One base field is renamed: Contribution&#039;s <code>contribution_source</code> becomes <code>source</code>. The API3-only fields disappear — Contribution loses <code>soft_credit_to</code>, <code>note</code>, <code>batch_id</code>, <code>honor_contact_id</code> and seven more; Contact loses <code>current_employer</code>; Address loses <code>world_region</code>, <code>street_parsing</code>, <code>skip_geocode</code> and <code>fix_address</code>. API4 fields this module has never exposed appear in their place, such as Contact&#039;s primary and billing address, email and phone. Custom fields keep their <code>custom_N</code> names. API3 input spellings such as <code>client_id</code> and <code>contribution_test</code> are no longer accepted. Operations are routed by live API4 discovery instead of the compatibility table below, so anything API4 does not implement is unsupported rather than handled by API3. <strong>Existing field configuration, displays, Views and custom code will need updating.</strong> This is the mode a new installation of CiviCRM Entity starts in, where there is nothing yet to update. Moving an existing site into it, or back out of it, is a deliberate migration rather than a routine setting.');
+    $form['advanced_settings']['api_backend'][CiviEntityCapabilityRegistryInterface::MODE_API4_NATIVE]['#description'] = $this->t('API4 only, with no API3 compatibility at all. Field names, types and option lists come straight from API4 getFields. One base field is renamed: Contribution&#039;s <code>contribution_source</code> becomes <code>source</code>. The API3-only fields disappear — Contribution loses <code>soft_credit_to</code>, <code>note</code>, <code>batch_id</code>, <code>honor_contact_id</code> and seven more; Contact loses <code>current_employer</code>; Address loses <code>world_region</code>, <code>street_parsing</code>, <code>skip_geocode</code> and <code>fix_address</code>. API4 fields this module has never exposed appear in their place, such as Contact&#039;s primary and billing address, email and phone. Custom fields keep their <code>custom_N</code> names; a multi-record custom group&#039;s fields list every record&#039;s value and are read-only. API3 input spellings such as <code>client_id</code> and <code>contribution_test</code> are no longer accepted. Operations are routed by live API4 discovery instead of the compatibility table below, so anything API4 does not implement is unsupported rather than handled by API3. <strong>Existing field configuration, displays, Views and custom code will need updating.</strong> This is the mode a new installation of CiviCRM Entity starts in, where there is nothing yet to update. Moving an existing site into it, or back out of it, is a deliberate migration rather than a routine setting.');
 
     $form['advanced_settings']['check_permissions'] = [
       '#type' => 'checkbox',
@@ -339,6 +360,17 @@ class CivicrmEntitySettings extends ConfigFormBase {
       (string) ($this->config('civicrm_entity.settings')->get('api_backend') ?: CiviEntityCapabilityRegistryInterface::MODE_FALLBACK),
       (string) $form_state->getValue('api_backend'),
     );
+
+    // A multi-record group's records follow their parent's hook switch.
+    // CustomRecordHookSubscriber asks the parent; CiviCrmEventSubscriber,
+    // which forwards an API4 delete of a record, asks the record type.
+    $disable_hooks_per_type = $form_state->getValue('disable_hooks_per_type') ?: [];
+    foreach (SupportedEntities::getInfo() as $entity_type_id => $info) {
+      if (isset($info['custom record'])) {
+        $disable_hooks_per_type[$entity_type_id] = $disable_hooks_per_type[$info['custom record']['parent']] ?? 0;
+      }
+    }
+    $form_state->setValue('disable_hooks_per_type', $disable_hooks_per_type);
 
     $this->config('civicrm_entity.settings')
       ->set('filter_format', $form_state->getValue('filter_format'))

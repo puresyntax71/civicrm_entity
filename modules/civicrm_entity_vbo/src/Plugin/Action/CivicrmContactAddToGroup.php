@@ -11,6 +11,8 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\civicrm_entity\CiviCrmApiInterface;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Action to add CiviCRM Contact to a CiviCRM group.
@@ -40,8 +42,17 @@ class CivicrmContactAddToGroup extends ViewsBulkOperationsActionBase implements 
    *   The plugin definition.
    * @param \Drupal\civicrm_entity\CiviCrmApiInterface $civicrm_entity_api
    *   The CiviCRM API service.
+   * @param \Psr\Log\LoggerInterface $logger
+   *   CiviCRM Entity's logger.
    */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, CiviCrmApiInterface $civicrm_entity_api) {
+  public function __construct(
+    array $configuration,
+    $plugin_id,
+    $plugin_definition,
+    CiviCrmApiInterface $civicrm_entity_api,
+    #[Autowire(service: 'logger.channel.civicrm_entity')]
+    protected LoggerInterface $logger,
+  ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
     $this->civicrmApi = $civicrm_entity_api;
   }
@@ -57,10 +68,22 @@ class CivicrmContactAddToGroup extends ViewsBulkOperationsActionBase implements 
           'group_id'   => $this->configuration['selected_group'],
           'contact_id' => $entity->id(),
         ]);
-        $this->messenger()->addMessage('Added: ' . $entity->label() . ' to group: ' . $this->fetchGroupTitle($this->configuration['selected_group']));
+        $this->messenger()->addMessage($this->t('Added @contact to group @group.', [
+          '@contact' => $entity->label(),
+          '@group' => $this->fetchGroupTitle($this->configuration['selected_group']),
+        ]));
       }
+      // A failure was silent (punch list J23).
       catch (\Exception $e) {
-
+        $this->logger->error('Could not add contact @id to group @group: @message', [
+          '@id' => $entity->id(),
+          '@group' => $this->configuration['selected_group'],
+          '@message' => $e->getMessage(),
+        ]);
+        $this->messenger()->addError($this->t('Could not add @contact to group @group.', [
+          '@contact' => $entity->label(),
+          '@group' => $this->fetchGroupTitle($this->configuration['selected_group']) ?: $this->configuration['selected_group'],
+        ]));
       }
     }
   }
@@ -144,7 +167,7 @@ class CivicrmContactAddToGroup extends ViewsBulkOperationsActionBase implements 
       }
     }
     catch (\Exception $e) {
-
+      $this->logger->error('Could not list groups to add contacts to: @message', ['@message' => $e->getMessage()]);
     }
     return $groups;
   }
@@ -171,7 +194,10 @@ class CivicrmContactAddToGroup extends ViewsBulkOperationsActionBase implements 
       }
     }
     catch (\Exception $e) {
-
+      $this->logger->error('Could not read the title of group @group: @message', [
+        '@group' => $group_id,
+        '@message' => $e->getMessage(),
+      ]);
     }
     return '';
   }

@@ -4,14 +4,21 @@ namespace Drupal\civicrm_entity\Entity;
 
 use Drupal\Core\Entity\EntityConstraintViolationListInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
 use Drupal\civicrm_entity\Plugin\Field\ActivityEndDateFieldItemList;
 use Drupal\civicrm_entity\SupportedEntities;
+use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\ContentEntityBase;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\Core\Field\Plugin\Field\FieldType\BooleanItem;
+use Drupal\Core\Field\Plugin\Field\FieldType\EntityReferenceItem;
 use Drupal\Core\TypedData\Plugin\DataType\DateTimeIso8601;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItem;
+use Drupal\options\Plugin\Field\FieldType\ListItemBase;
 use Symfony\Component\Validator\ConstraintViolation;
 
 /**
@@ -25,6 +32,18 @@ use Symfony\Component\Validator\ConstraintViolation;
  * @see \Drupal\civicrm_entity\Hook\EntityHooks::entityTypeBuild()
  */
 class CivicrmEntity extends ContentEntityBase {
+
+  /**
+   * Whether the field values came from CiviCRM, by a load or a save.
+   *
+   * Only then is a field that is empty now, but held a value before the save,
+   * one somebody emptied. An entity built rather than loaded, with the ID of
+   * an existing one and enforceIsNew(FALSE), holds just what its caller set,
+   * and its save updates those fields alone, as in 4.0.x.
+   *
+   * @see self::civicrmApiNormalize()
+   */
+  protected bool $civicrmLoaded = FALSE;
 
   /**
    * {@inheritdoc}
@@ -53,6 +72,22 @@ class CivicrmEntity extends ContentEntityBase {
       return trim(sprintf('%s %s', $this->getEntityType()->getSingularLabel(), $this->id() ?? ''));
     }
     return $label;
+  }
+
+  /**
+   * {@inheritdoc}
+   *
+   * While CiviCRM checks permissions, what an entity holds is what the user
+   * who loaded it may see -- a multi-record group's values, say -- so what is
+   * rendered from it varies by user. Drupal's own access results vary only
+   * by permissions, which two users with different CiviCRM ACLs share.
+   */
+  public function getCacheContexts(): array {
+    $contexts = parent::getCacheContexts();
+    if (\Drupal::service('civicrm_entity.capability_registry')->checkPermissions()) {
+      $contexts = Cache::mergeContexts($contexts, ['user']);
+    }
+    return $contexts;
   }
 
   /**
@@ -153,7 +188,15 @@ class CivicrmEntity extends ContentEntityBase {
     $civicrm_entity_info = SupportedEntities::getInfo()[$entity_type->id()];
     $civicrm_required_fields = !empty($civicrm_entity_info['required']) ? $civicrm_entity_info['required'] : [];
     $field_definition_provider = \Drupal::service('civicrm_entity.field_definition_provider');
+    // The definitions are built with CiviCRM's classes, and the field
+    // metadata may come from Drupal's cache without booting CiviCRM.
+    \Drupal::service('civicrm_entity.api')->civicrmInitialize();
     $civicrm_fields = \Drupal::service('civicrm_entity.api')->getFields($entity_type->get('civicrm_entity'), 'create');
+    // `api3` keeps 4.0.x's multi-record fields: one value, written back on
+    // every save. See applyMultiRecordContract() for the other modes. A
+    // record's own fields hold one value each.
+    $custom_record = $entity_type->get('civicrm_custom_record');
+    $multi_record_lists = !$custom_record && \Drupal::service('civicrm_entity.capability_registry')->getMode() !== CiviEntityCapabilityRegistryInterface::MODE_API3;
 
     foreach ($civicrm_fields as $name => $civicrm_field) {
       // Apply any additional field data provided by the module.
@@ -173,9 +216,30 @@ class CivicrmEntity extends ContentEntityBase {
             // API4 getFields spells the flag `required`, while the record
             // supplies `is_required` consistently in every mode.
             $fields[$name]->setRequired((bool) ($values['is_required'] ?? FALSE));
+            if ($multi_record_lists && !empty($values['is_multiple'])) {
+              $field_definition_provider->applyMultiRecordContract($fields[$name], (string) ($values['custom_group_id.name'] ?? $values['custom_group_id']));
+            }
           }
         }
       }
+    }
+
+    // A record is made for a parent, so its form starts with the parent.
+    // Entity references get no widget from the field definition provider.
+    if ($custom_record && isset($fields['entity_id'])) {
+      $fields['entity_id']
+        ->setLabel(t('Belongs to'))
+        ->setDisplayOptions('form', [
+          'type' => 'entity_reference_autocomplete',
+          'weight' => -10,
+        ])
+        ->setDisplayOptions('view', [
+          'type' => 'entity_reference_label',
+          'label' => 'inline',
+          'weight' => -10,
+        ])
+        ->setDisplayConfigurable('form', TRUE)
+        ->setDisplayConfigurable('view', TRUE);
     }
 
     // Provide a computed base field that takes the activity start time and
@@ -193,7 +257,8 @@ class CivicrmEntity extends ContentEntityBase {
         ->setClass(ActivityEndDateFieldItemList::class);
     }
     $module_handler = \Drupal::getContainer()->get('module_handler');
-    if ($module_handler->moduleExists('path')) {
+    // A record's page is its parent's business; it takes no alias of its own.
+    if ($module_handler->moduleExists('path') && !$custom_record) {
       $config = \Drupal::config('civicrm_entity.settings');
       $enabled_entity_types = $config->get('enabled_entity_types') ?: [];
       if (in_array($entity_type->id(), $enabled_entity_types)) {
@@ -250,6 +315,10 @@ class CivicrmEntity extends ContentEntityBase {
    */
   public function civicrmApiNormalize() {
     $params = [];
+    // Set by the storage while an existing entity is saved: what CiviCRM held
+    // before this save. An empty field is left out of the request, but one
+    // emptied since then is sent as a clear (punch list J13).
+    $original = $this->civicrmLoaded ? $this->getOriginal() : NULL;
     /** @var \Drupal\Core\Field\FieldItemListInterface $items */
     foreach ($this->getFields() as $field_name => $items) {
       if ($field_name == 'path' && (!$this->hasLinkTemplate('canonical') || !$this->hasLinkTemplate('edit-form'))) {
@@ -267,6 +336,13 @@ class CivicrmEntity extends ContentEntityBase {
         continue;
       }
 
+      // Every record's value of a multi-record custom field, read-only. Sent
+      // back, CiviCRM would store them as one new record.
+      // @see \Drupal\civicrm_entity\Entity\FieldDefinitionProvider::applyMultiRecordContract()
+      if ($storage_definition->getSetting('civicrm_entity_multi_record_group')) {
+        continue;
+      }
+
       $serializeType = $storage_definition->getSetting('civicrm_entity_serialize');
       $associativeSerialization = $serializeType
         && $storage_definition->getCardinality() === 1
@@ -279,6 +355,19 @@ class CivicrmEntity extends ContentEntityBase {
         $items->filterEmptyItems();
       }
       if ($items->isEmpty() && !$associativeSerialization) {
+        // CiviCRM stores an empty string as NULL in both APIs: API3's DAO
+        // turns '' into NULL, and API4 turns NULL into ''. A field that was
+        // empty already stays out, so a save never clears what was not
+        // loaded. A multi-record custom field on the entity it extends (api3)
+        // holds one record's value, which CiviCRM would write as a new
+        // record (I3); an empty one is not sent. Its record type's own fields
+        // are cleared like any other.
+        // @see \CRM_Core_DAO::copyValues()
+        // @see \Civi\Api4\Utils\FormattingUtil::formatWriteParams()
+        if ($original && static::holdsShownValue($original, $field_name)
+          && (empty($storage_definition->getSetting('civicrm_entity_field_metadata')['is_multiple']) || $this->getEntityType()->get('civicrm_custom_record'))) {
+          $params[$field_name] = '';
+        }
         continue;
       }
       if ($items->isEmpty() && $items->getValue() === []) {
@@ -293,13 +382,29 @@ class CivicrmEntity extends ContentEntityBase {
       /** @var \Drupal\Core\Field\FieldItemInterface $item */
       foreach ($items as $delta => $item) {
         $main_property = $item->get($main_property_name);
-        if ($main_property instanceof DateTimeIso8601 && !is_array($main_property->getValue())) {
+        if ($main_property instanceof DateTimeIso8601 && !is_array($main_property->getValue())
+          && $storage_definition->getSetting('datetime_type') === DateTimeItem::DATETIME_TYPE_DATE) {
+          // A date with no time is a day on the calendar, not an instant, and
+          // Drupal and CiviCRM store it alike. Moved into the user's timezone,
+          // it became the evening before west of UTC: every save of a contact
+          // moved its birth date back a day (punch list I4). Loading already
+          // leaves these alone.
+          // @see \Drupal\civicrm_entity\CiviEntityStorage::civicrmDateToUtc()
+          $value = $main_property->getValue();
+        }
+        elseif ($main_property instanceof DateTimeIso8601 && !is_array($main_property->getValue())) {
           // CiviCRM wants the datetime in the timezone of the user, but Drupal
           // stores it in UTC.
           $value = (new \DateTime($main_property->getValue(), new \DateTimeZone('UTC')))->setTimezone(new \DateTimeZone(date_default_timezone_get()))->format('Y-m-d H:i:s');
         }
         else {
           $value = $main_property->getValue();
+        }
+        // API3 stores FALSE as NULL, and an unticked box submitted
+        // programmatically, or set through the entity API, is FALSE. 0 and 1
+        // mean the same in both APIs.
+        if (is_bool($value)) {
+          $value = (int) $value;
         }
         $list[$delta] = $value;
       }
@@ -325,6 +430,56 @@ class CivicrmEntity extends ContentEntityBase {
     }
 
     return $params;
+  }
+
+  /**
+   * Records that the field values were read from CiviCRM.
+   *
+   * @internal
+   *   Called by the storage.
+   */
+  public function markLoadedFromCivicrm(): void {
+    $this->civicrmLoaded = TRUE;
+  }
+
+  /**
+   * Whether an entity's field holds a value its form could have shown.
+   *
+   * A widget that cannot show a stored value submits the field empty: an
+   * option the field no longer offers (an Autocomplete-Select field in `auto`
+   * has no options, punch list J33), or a reference to an entity that does
+   * not load (CiviCRM refuses it while checking permissions, or it is gone).
+   * That empty value is the widget's, not a clear somebody chose, so a field
+   * holding only such values is not cleared.
+   *
+   * Reads the items without filtering them, as the entity may be the
+   * original passed to the save hooks.
+   */
+  protected static function holdsShownValue(EntityInterface $entity, string $field_name): bool {
+    if (!$entity instanceof FieldableEntityInterface || !$entity->hasField($field_name)) {
+      return FALSE;
+    }
+    foreach ($entity->get($field_name) as $item) {
+      // API3 reads an empty value as '', which a boolean does not count as
+      // empty. Sent as a clear, it would add a row to its group's table.
+      if ($item->isEmpty() || ($item instanceof BooleanItem && $item->value === '')) {
+        continue;
+      }
+      if ($item instanceof EntityReferenceItem) {
+        if ($item->entity !== NULL) {
+          return TRUE;
+        }
+      }
+      elseif ($item instanceof ListItemBase) {
+        if (in_array((string) $item->value, array_map('strval', $item->getSettableValues()), TRUE)) {
+          return TRUE;
+        }
+      }
+      else {
+        return TRUE;
+      }
+    }
+    return FALSE;
   }
 
   /**

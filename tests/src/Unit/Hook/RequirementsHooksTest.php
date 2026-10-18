@@ -9,6 +9,8 @@ use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Extension\Requirement\RequirementSeverity;
 use Drupal\Core\Routing\UrlGeneratorInterface;
+use Drupal\filter\FilterFormatInterface;
+use Drupal\filter\FilterFormatRepositoryInterface;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
@@ -279,9 +281,68 @@ class RequirementsHooksTest extends UnitTestCase {
   }
 
   /**
+   * A site with no text format chosen is told its rich text shows its tags.
+   *
+   * Punch list J6: the fallback format escapes HTML. A new site gets Basic
+   * HTML where there is one, and one upgraded from 4.0.x keeps its setting.
+   * Only a choice clears the warning, so there is none without one to make.
+   *
+   * @covers ::runtimeRequirements
+   */
+  #[DataProvider('textFormatProvider')]
+  public function testUnchosenTextFormatWarns(?string $setting, array $formats, bool $warns): void {
+    $requirements = $this->hooks(['filter_format' => $setting], formats: $this->formats($formats))->runtimeRequirements();
+
+    $this->assertSame($warns, isset($requirements['civicrm_entity_filter_format']));
+    if ($warns) {
+      $entry = $requirements['civicrm_entity_filter_format'];
+      $this->assertSame(RequirementSeverity::Warning, $entry['severity']);
+      $this->assertStringContainsString('Plain text', (string) $entry['description']);
+      $this->assertStringContainsString('/admin/structure/civicrm-entity/settings', (string) $entry['description']);
+    }
+  }
+
+  /**
+   * Provides settings, formats with their restrictions, and the outcome.
+   *
+   * The first format is the fallback.
+   */
+  public static function textFormatProvider(): array {
+    $escape = ['allowed' => []];
+    $basic = ['allowed' => ['p' => FALSE, '*' => ['style' => FALSE]]];
+    return [
+      'not chosen' => ['', ['plain_text' => $escape, 'basic_html' => $basic], TRUE],
+      'unset' => [NULL, ['plain_text' => $escape, 'basic_html' => $basic], TRUE],
+      'chosen' => ['basic_html', ['plain_text' => $escape, 'basic_html' => $basic], FALSE],
+      'plain text chosen' => ['plain_text', ['plain_text' => $escape, 'basic_html' => $basic], FALSE],
+      'nothing else to choose' => ['', ['plain_text' => $escape], FALSE],
+      'a fallback that does not escape' => ['', ['plain_text' => FALSE, 'basic_html' => $basic], FALSE],
+    ];
+  }
+
+  /**
+   * A format repository holding formats with the given HTML restrictions.
+   *
+   * The first is the fallback format.
+   */
+  private function formats(array $restrictions): FilterFormatRepositoryInterface {
+    $formats = [];
+    foreach ($restrictions as $id => $restriction) {
+      $format = $this->createStub(FilterFormatInterface::class);
+      $format->method('getHtmlRestrictions')->willReturn($restriction);
+      $format->method('label')->willReturn(ucfirst(str_replace('_', ' ', $id)));
+      $formats[$id] = $format;
+    }
+    $repository = $this->createStub(FilterFormatRepositoryInterface::class);
+    $repository->method('getAllFormats')->willReturn($formats);
+    $repository->method('getFallbackFormatId')->willReturn(array_key_first($formats));
+    return $repository;
+  }
+
+  /**
    * Builds the hook class over stubbed configuration and module state.
    */
-  private function hooks(array $settings, array $enabled = [], array $configNames = []): RequirementsHooks {
+  private function hooks(array $settings, array $enabled = [], array $configNames = [], ?FilterFormatRepositoryInterface $formats = NULL): RequirementsHooks {
     $config = $this->createStub(ImmutableConfig::class);
     $config->method('get')->willReturnCallback(
       static fn(string $key): mixed => $settings[$key] ?? NULL,
@@ -306,7 +367,7 @@ class RequirementsHooksTest extends UnitTestCase {
     $urlGenerator = $this->createStub(UrlGeneratorInterface::class);
     $urlGenerator->method('generateFromRoute')->willReturn('/admin/structure/civicrm-entity/settings');
 
-    $hooks = new RequirementsHooks($configFactory, $moduleHandler, $extensionList, $urlGenerator);
+    $hooks = new RequirementsHooks($configFactory, $moduleHandler, $extensionList, $urlGenerator, NULL, $formats);
     $hooks->setStringTranslation($this->getStringTranslationStub());
     return $hooks;
   }

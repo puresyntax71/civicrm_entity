@@ -18,13 +18,6 @@ final class CivicrmContactUserRelationshipTest extends CivicrmEntityTestBase {
 
   /**
    * {@inheritdoc}
-   *
-   * @todo fix config schema from this module for Views.
-   */
-  protected $strictConfigSchema = FALSE;
-
-  /**
-   * {@inheritdoc}
    */
   protected static $modules = [
     'views',
@@ -80,14 +73,11 @@ final class CivicrmContactUserRelationshipTest extends CivicrmEntityTestBase {
 
     // Disable automatic live preview to make the sequence of calls clearer. And
     // prevent errors on saving the view with the preview ajax load that are
-    // cancelled.
-    //
-    // We also want the advanced column to be open, so that it's easier to add
-    // relationships.
+    // cancelled. (Drupal 11.2 removed `ui.show.advanced_column`; setting it
+    // fails the strict config schema check.)
     \Drupal::configFactory()
       ->getEditable('views.settings')
       ->set('ui.always_live_preview', FALSE)
-      ->set('ui.show.advanced_column', TRUE)
       ->save();
   }
 

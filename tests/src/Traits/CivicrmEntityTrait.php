@@ -53,10 +53,15 @@ trait CivicrmEntityTrait {
     $setup->installFiles();
     $setup->installDatabase();
 
-    // The test installer creates a fresh CiviCRM dispatcher after Drupal's
-    // container has compiled. Attach Drupal's tagged subscribers to it.
+    // CiviCRM's installer attached Drupal's tagged subscribers to its last
+    // dispatcher through the container it then replaced: its FlushDrupal8
+    // step calls drupal_flush_all_caches(). Attach the current container's
+    // subscribers and remove the replaced ones, or each would answer every
+    // hook twice.
+    // @see docs/hook-forwarding-i10-i11.md
     if ($this->container->has('civicrm.event_subscriber_registrar')) {
       $this->container->get('civicrm.event_subscriber_registrar')->register();
+      $this->removeReplacedCivicrmSubscribers();
     }
 
     // @todo we need an event subscriber to rebuild definitions if this saves.
@@ -67,6 +72,29 @@ trait CivicrmEntityTrait {
         'civicrm_contact',
       ])->save();
     $this->container->get('entity_type.manager')->clearCachedDefinitions();
+  }
+
+  /**
+   * Leaves only the current container's subscribers on CiviCRM's dispatcher.
+   *
+   * The registrar remembers the dispatchers it has populated per instance, so
+   * a registrar from a rebuilt container adds its subscribers next to those of
+   * the container before.
+   *
+   * @see \Drupal\civicrm\EventSubscriberRegistrar::register()
+   */
+  protected function removeReplacedCivicrmSubscribers(): void {
+    $dispatcher = \Civi::dispatcher();
+    foreach (array_keys($this->container->findTaggedServiceIds('civicrm.event_subscriber')) as $id) {
+      $current = $this->container->get($id);
+      foreach (array_keys($current::getSubscribedEvents()) as $event) {
+        foreach ($dispatcher->getListeners($event) as $listener) {
+          if (is_array($listener) && $listener[0] instanceof $current && $listener[0] !== $current) {
+            $dispatcher->removeListener($event, $listener);
+          }
+        }
+      }
+    }
   }
 
   /**

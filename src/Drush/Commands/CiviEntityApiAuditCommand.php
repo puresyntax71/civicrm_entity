@@ -87,10 +87,12 @@ final class CiviEntityApiAuditCommand extends Command {
         : ['status' => 'declined'];
     }
     $rows = $this->audit->getRows((bool) $input->getOption('fields'));
+    $recordRows = $this->audit->getCustomRecordRows();
     if ($format === 'json') {
       $report = [
         'summary' => $this->summarize($rows),
         'entities' => $rows,
+        'custom_record_types' => $recordRows,
         'reviewed_schema_acceptance' => $acceptance,
       ];
       if ($installation !== NULL) {
@@ -132,6 +134,25 @@ final class CiviEntityApiAuditCommand extends Command {
       ])
       ->setRows($tableRows)
       ->render();
+    if ($recordRows) {
+      (new Table($output))
+        ->setHeaders(['Record type', 'Group', 'Parent', 'Table', 'Fields', 'Installed', 'Pages'])
+        ->setRows(array_map(static fn(array $row): array => [
+          $row['entity_type'],
+          $row['group'],
+          $row['parent'],
+          $row['table'],
+          $row['fields'],
+          match ($row['installed']) {
+            TRUE => 'yes',
+            FALSE => 'no',
+            default => 'unknown',
+          },
+          $row['pages'] ? 'yes' : 'no',
+        ], $recordRows))
+        ->render();
+      $output->writeln(sprintf('%d record types of multi-record custom groups. A cache rebuild installs the new ones.', count($recordRows)));
+    }
     $summary = $this->summarize($rows);
     if ($acceptance !== NULL) {
       $output->writeln('Accepted reviewed schema for: ' . implode(', ', $acceptance['accepted']) . '.');

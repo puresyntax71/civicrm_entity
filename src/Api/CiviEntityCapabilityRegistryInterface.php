@@ -72,6 +72,27 @@ interface CiviEntityCapabilityRegistryInterface {
   public function getDefinition(string $entity): array;
 
   /**
+   * The multi-record custom group an entity name stands for, if any.
+   *
+   * API4 serves each active multi-record custom group as an entity of its own,
+   * `Custom_<Group>`. Only that spelling is recognised: the API3 spellings of
+   * CustomField, CustomGroup and CustomValue are `custom_field` and so on, and
+   * a group named Field must not be mistaken for them.
+   *
+   * @param string $entity
+   *   An entity name, such as `Custom_Awards`.
+   *
+   * @return array|null
+   *   NULL unless the name is `Custom_` and an active multi-record group's
+   *   name. Otherwise `id`, `name`, `api4` (`Custom_<name>` as CiviCRM spells
+   *   it), `title`, `table_name`, `extends`, `max_multiple`, and `fields`,
+   *   which maps each active field's `custom_N` to its name within the group.
+   *
+   * @see docs/multi-record-phase-2-plan.md
+   */
+  public function getCustomRecordGroup(string $entity): ?array;
+
+  /**
    * Selects a backend before an operation is executed.
    */
   public function getBackend(string $entity, string $operation): string;
@@ -160,5 +181,20 @@ interface CiviEntityCapabilityRegistryInterface {
    * access through its own Drupal access handler, as it always has.
    */
   public function checkPermissions(): bool;
+
+  /**
+   * Runs a callback with CiviCRM's permission checks off.
+   *
+   * For what CiviCRM Entity reads for itself rather than for the user, such as
+   * the cache invalidation a write sets off: it must see the same whoever
+   * made the write. Nothing read this way may be shown to the user.
+   *
+   * @param callable $callback
+   *   The callback.
+   *
+   * @return mixed
+   *   What the callback returns.
+   */
+  public function withoutPermissionChecks(callable $callback): mixed;
 
 }

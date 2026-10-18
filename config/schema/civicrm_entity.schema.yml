@@ -47,3 +47,19 @@ civicrm_entity.settings:
       sequence:
         type: integer
         label: 'Entity type disabled'
+
+field.widget.settings.civicrm_entity_textarea:
+  type: field.widget.settings.text_textarea
+  label: 'CiviCRM Entity text area settings'
+
+field.formatter.settings.civicrm_entity_contact_reference:
+  type: field.formatter.settings.entity_reference_label
+  label: 'CiviCRM Entity contact reference settings'
+
+field.formatter.settings.civicrm_entity_custom_multi_value:
+  type: mapping
+  label: 'CiviCRM Entity multiple value settings'
+  mapping:
+    separator:
+      type: string
+      label: 'Separator'

@@ -2,6 +2,7 @@
 
 namespace Drupal\civicrm_entity_rules\Plugin\TypedDataFilter;
 
+use Drupal\Core\Entity\TypedData\EntityDataDefinitionInterface;
 use Drupal\Core\Render\BubbleableMetadata;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
@@ -10,7 +11,7 @@ use Drupal\typed_data\Attribute\DataFilter;
 use Drupal\typed_data\DataFilterBase;
 
 /**
- * A data filter providing a default value if no value is set.
+ * Turns a contact into a username: FirstnameLastname.
  */
 #[DataFilter(
   id: "FirstLast",
@@ -22,12 +23,10 @@ class FirstLastFilter extends DataFilterBase {
    * {@inheritdoc}
    */
   public function canFilter(DataDefinitionInterface $definition) : bool {
-    if ($definition->getConstraints()['EntityType'] == "civicrm_contact") {
-      return TRUE;
-    }
-    else {
-      return FALSE;
-    }
+    // Core keeps the type in the EntityType constraint as ['type' => ...]
+    // now, so ask the definition for it (punch list J21).
+    return $definition instanceof EntityDataDefinitionInterface
+      && $definition->getEntityTypeId() === 'civicrm_contact';
   }
 
   /**

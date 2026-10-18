@@ -98,4 +98,40 @@ class CiviEntityValidatorTest extends TestCase {
     $this->assertSame('invalid_option', $errors['status_id']['code']);
   }
 
+  /**
+   * Tests that a boolean is checked against its 0 and 1 options as such.
+   *
+   * (string) FALSE is '', so an unticked box, which a programmatic form
+   * submission and the entity API give as FALSE, was not a valid option where
+   * the field lists options, as API3 metadata does.
+   *
+   * @covers ::validate
+   */
+  public function testBooleanMatchesItsOptions(): void {
+    $registry = $this->createStub(CiviEntityCapabilityRegistryInterface::class);
+    $registry->method('getDefinition')->willReturn([
+      'api3' => 'contact',
+      'api4' => 'Contact',
+    ]);
+    $registry->method('getBackendForRequest')->willReturn(
+      CiviEntityCapabilityRegistryInterface::API4,
+    );
+    $gateway = $this->createStub(CiviEntityApiGatewayInterface::class);
+    $gateway->method('getFields')->willReturn([
+      'custom_1' => ['name' => 'custom_1', 'type' => \CRM_Utils_Type::T_BOOLEAN, 'pseudoconstant' => TRUE],
+    ]);
+    $gateway->method('getOptions')->willReturn([1 => 'Yes', 0 => 'No']);
+    $mapper = $this->createStub(CiviEntityFieldMapper::class);
+    $mapper->method('valuesToApi4')->willReturnArgument(1);
+    $probe = $this->createStub(Api4ValidationProbe::class);
+    $probe->method('validate')->willReturn([]);
+    $validator = new CiviEntityValidator($gateway, $registry, $mapper, $probe);
+
+    foreach ([FALSE, TRUE, 0, 1, '0', '1'] as $value) {
+      $this->assertSame([], $validator->validate('Contact', 'update', ['id' => 1, 'custom_1' => $value]), var_export($value, TRUE));
+    }
+    $errors = $validator->validate('Contact', 'update', ['id' => 1, 'custom_1' => 2]);
+    $this->assertSame('invalid_type', $errors['custom_1']['code']);
+  }
+
 }

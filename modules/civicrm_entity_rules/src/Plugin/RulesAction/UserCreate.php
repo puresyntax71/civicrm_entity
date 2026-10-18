@@ -59,8 +59,10 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       description: new TranslatableMarkup("Format of the username.")
     ),
   ],
+  // The name doExecute() provides, and 4.0.x's annotation declared; Rules
+  // throws for a provided value the definition does not name (punch list J20).
   provides: [
-    "user_fetched" => new ContextDefinition(
+    "civicrm_user" => new ContextDefinition(
       data_type: "entity:user",
       label: new TranslatableMarkup("Created Drupal user"),
     ),

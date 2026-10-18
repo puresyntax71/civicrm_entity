@@ -4,6 +4,7 @@ namespace Drupal\civicrm_entity\Api;
 
 use Civi\Api4\CaseContact;
 use Civi\Api4\CustomValue;
+use Civi\Api4\OptionValue;
 use Civi\Api4\Generic\AbstractQueryAction;
 use Civi\Api4\Utils\CoreUtil;
 use Drupal\civicrm\Civicrm;
@@ -169,14 +170,67 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
     $request = $this->createAction($definition['api4'], 'getFields', FALSE);
     $request->setAction($action ?: 'get');
     $fields = [];
+    // A record's fields carry bare names (`award`, not `Awards.award`). The
+    // mapper renames them for this entity alone; registered here they would
+    // rename a same-named field on every other entity.
+    $customRecord = !empty($definition['custom_record']);
     foreach ($request->execute() as $field) {
       $field = (array) $field;
-      if (!empty($field['custom_field_id'])) {
+      if (!empty($field['custom_field_id']) && !$customRecord) {
         $this->fieldMapper->registerCustomField((int) $field['custom_field_id'], $field['name']);
       }
       $normalized = $this->metadataNormalizer->normalize($definition['api3'], $field);
+      if ($normalized && $customRecord) {
+        // Read and written in API4's shape in every mode, so defined as
+        // `api4_native` defines a field.
+        $normalized['custom_record'] = $definition['custom_record'];
+      }
       if ($normalized) {
         $fields[$normalized['name']] = $normalized;
+      }
+    }
+    if ($customRecord) {
+      return $fields;
+    }
+    return $fields + $this->getMultiRecordFields($definition['api3'], $action ?: 'get');
+  }
+
+  /**
+   * Describes an entity's multi-record custom fields as API4 would its own.
+   *
+   * API4 leaves a multi-record group off the entity it extends: the group is
+   * an entity of its own, Custom_<Group>, and Contact's getFields never
+   * mentions CeSampleMulti. Each field is read from Custom_<Group> and
+   * presented the way API4 presents a single-record field on the entity --
+   * `Group.field`, type `Custom` -- so the normalizer names it `custom_N`.
+   * `is_multiple` matches the flag API3 getfields puts on the same field.
+   *
+   * The values are not a column of the entity. The field definition makes
+   * them read-only and the storage reads them from the records.
+   *
+   * @return array<string, array>
+   *   Normalized field metadata keyed by `custom_N`.
+   *
+   * @see \Drupal\civicrm_entity\Entity\FieldDefinitionProvider::applyMultiRecordContract()
+   * @see docs/multi-record-custom-groups.md
+   */
+  private function getMultiRecordFields(string $api3, string $action): array {
+    $fields = [];
+    foreach (array_keys($this->fieldMapper->getMultiRecordCustomGroups($api3)) as $groupName) {
+      $request = CustomValue::getFields($groupName, FALSE)->setAction($action);
+      foreach ($request->execute() as $field) {
+        $field = (array) $field;
+        if (empty($field['custom_field_id'])) {
+          continue;
+        }
+        $field['name'] = $groupName . '.' . $field['name'];
+        $field['type'] = 'Custom';
+        $this->fieldMapper->registerCustomField((int) $field['custom_field_id'], $field['name']);
+        $normalized = $this->metadataNormalizer->normalize($api3, $field);
+        if ($normalized) {
+          $normalized['is_multiple'] = TRUE;
+          $fields[$normalized['name']] = $normalized;
+        }
       }
     }
     return $fields;
@@ -193,6 +247,8 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    * admission rule.
    *
    * Custom fields come back as `custom_N`, which is their name in every mode.
+   * That includes the fields of multi-record groups, which API4 describes on
+   * Custom_<Group> rather than on the entity.
    *
    * @return string[]
    *   API4 field names, in API4's own spelling.
@@ -217,7 +273,7 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
         ? 'custom_' . $field['custom_field_id']
         : $field['name'];
     }
-    return $names;
+    return [...$names, ...array_keys($this->fieldMapper->getMultiRecordCustomFieldNames($definition['api3']))];
   }
 
   /**
@@ -242,7 +298,46 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
         break;
       }
     }
-    return is_array($field['options'] ?? NULL) ? $field['options'] : [];
+    // A multi-record custom field is described on its own group's entity.
+    $groupName = $field === NULL
+      ? $this->fieldMapper->getMultiRecordCustomFieldNames($definition['api3'])[$fieldName] ?? NULL
+      : NULL;
+    if ($groupName !== NULL) {
+      $field = CustomValue::getFields($groupName, FALSE)
+        ->setLoadOptions(TRUE)
+        ->addWhere('name', '=', substr($api4Field, strlen($groupName) + 1))
+        ->setLimit(1)
+        ->execute()
+        ->first();
+    }
+    if (is_array($field['options'] ?? NULL)) {
+      return $field['options'];
+    }
+    return !empty($field['custom_field_id']) ? $this->optionGroupOptions((int) $field['custom_field_id']) : [];
+  }
+
+  /**
+   * The active values of a custom field's option group, in their order.
+   *
+   * API4 describes an Autocomplete-Select custom field with an option group
+   * as a reference to OptionValue and loads no options for it, where API3
+   * offers the group's active values (punch list J33).
+   *
+   * @return array<string, string>
+   *   Labels keyed by value; empty for a field without an option group.
+   */
+  private function optionGroupOptions(int $fieldId): array {
+    $groupId = \CRM_Core_BAO_CustomField::getField($fieldId)['option_group_id'] ?? NULL;
+    if (!$groupId) {
+      return [];
+    }
+    return OptionValue::get(FALSE)
+      ->addSelect('value', 'label')
+      ->addWhere('option_group_id', '=', $groupId)
+      ->addWhere('is_active', '=', TRUE)
+      ->addOrderBy('weight')
+      ->execute()
+      ->column('label', 'value');
   }
 
   /**
@@ -304,7 +399,8 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    * A single-record group is not: its fields hang off the entity the group
    * extends as Group.Field, so that entity is read instead. Both are presented
    * in API3's shape, the field ID as the key and the value(s) under numeric
-   * offsets beside it.
+   * offsets beside it: offset 0 for a single-record group, each record's id
+   * for a multi-record one.
    *
    * Returns NULL when the request is not a shape this can serve -- several
    * fields, no entity_id, or a group extending something API4 does not
@@ -357,7 +453,8 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
 
     $action = CustomValue::get($groupName, $this->checkPermissions())
       ->setSelect(['id', 'entity_id', $fieldName])
-      ->addWhere('entity_id', '=', $params['entity_id']);
+      ->addWhere('entity_id', '=', $params['entity_id'])
+      ->addOrderBy('id');
     $options = $params['options'] ?? [];
     if (isset($options['limit'])) {
       $action->setLimit((int) $options['limit']);
@@ -365,16 +462,30 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
     if (isset($options['offset'])) {
       $action->setOffset((int) $options['offset']);
     }
-    $legacy = ['id' => (int) $metadata['id']];
+    // API3's shape: each value keyed by its record's id, `latest` holding the
+    // last record's. CustomEntityField::getDelta() finds a Views row's record
+    // by that key. Numbering the values from 0 instead matched the wrong
+    // record, or none.
+    $legacy = ['entity_id' => (int) $params['entity_id']];
+    $entityTable = (string) ($params['entity_table'] ?? '');
+    if ($entityTable !== '') {
+      $legacy['entity_table'] = str_contains($entityTable, 'civicrm_') ? ucfirst(substr($entityTable, 8)) : $entityTable;
+    }
+    $values = [];
     foreach ($action->execute() as $record) {
       if (array_key_exists($fieldName, $record)) {
-        $legacy[] = $record[$fieldName];
+        $values[(int) $record['id']] = $record[$fieldName];
       }
     }
-    if (count($legacy) === 1) {
+    if (!$values) {
       return [];
     }
-    return !empty($params['sequential']) ? [$legacy] : [(int) $metadata['id'] => $legacy];
+    $legacy += [
+      'latest' => end($values),
+      'id' => $fieldId,
+    ];
+    $legacy += $values;
+    return !empty($params['sequential']) ? [$legacy] : [$fieldId => $legacy];
   }
 
   /**
@@ -494,6 +605,15 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
    * {@inheritdoc}
    */
   public function createAction(string $entity, string $operation, ?bool $checkPermissions = NULL): object {
+    // Every multi-record group is served by one class, CustomValue, whose
+    // actions take the group's name before the permission flag. Called like
+    // any other entity's, the flag became the group name.
+    if ($group = $this->capabilityRegistry->getCustomRecordGroup($entity)) {
+      if (!method_exists(CustomValue::class, $operation)) {
+        throw new \BadMethodCallException(sprintf('API4 %s.%s is unavailable.', $entity, $operation));
+      }
+      return CustomValue::$operation($group['name'], $checkPermissions ?? $this->checkPermissions());
+    }
     $class = CoreUtil::getApiClass($entity);
     if (!$class || !method_exists($class, $operation)) {
       throw new \BadMethodCallException(sprintf('API4 %s.%s is unavailable.', $entity, $operation));
@@ -571,6 +691,7 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
     $request = new Api4WriteRequest($this, $definition['api3'], (string) $definition['api4'], $params, $operation, $validationOnly);
     $adapter = $this->writeAdapters->get($definition['api3']);
     $adapter?->prepareParams($request);
+    $request->params = $this->clearCountryLists($request->params);
     $request->values = $this->fieldMapper->valuesToApi4($definition['api3'], $request->params);
     $adapter?->prepareValues($request);
 
@@ -589,6 +710,26 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
   }
 
   /**
+   * Gives a cleared multi-value Country or StateProvince field an empty list.
+   *
+   * CiviCRM turns an empty Country or StateProvince custom value into 0
+   * (CRM-3415), so a clear sent as '' stores the list `\x010\x01`, which
+   * reads back as country 0. A list of one empty item is stored as
+   * `\x01\x01`, a list with no items.
+   *
+   * @see \CRM_Core_BAO_CustomField::formatCustomField()
+   * @see \Drupal\civicrm_entity\Entity\CivicrmEntity::civicrmApiNormalize()
+   */
+  private function clearCountryLists(array $params): array {
+    foreach ($params as $field => $value) {
+      if ($value === '' && CiviEntityFieldMapper::isMultiValuePlaceField((string) $field)) {
+        $params[$field] = [''];
+      }
+    }
+    return $params;
+  }
+
+  /**
    * Applies API3 query parameters to an API4 query action.
    */
   private function configureQuery(object $action, string $entity, array $params, bool $includeSelect = TRUE, ?int $defaultLimit = self::DEFAULT_ROW_LIMIT): void {
@@ -596,9 +737,18 @@ class Api4EntityClient implements CiviEntityClientInterface, Api4ActionFactoryIn
     unset($params['options'], $params['sequential']);
     if ($includeSelect && isset($params['return'])) {
       $return = is_array($params['return']) ? $params['return'] : preg_split('/\s*,\s*/', (string) $params['return']);
+      // A multi-record field has no single value on the entity. API4 drops
+      // its select silently but keeps the join, so a contact with three
+      // records came back as three rows, and getSingle() found none. The
+      // storage reads these fields from the records.
+      $multiRecord = preg_grep('/^custom_\d+$/', $return)
+        ? $this->fieldMapper->getMultiRecordCustomFieldNames($entity)
+        : [];
       $select = [];
       foreach (array_filter($return) as $field) {
-        $select[] = $this->fieldMapper->toApi4($entity, (string) $field);
+        if (!isset($multiRecord[$field])) {
+          $select[] = $this->fieldMapper->toApi4($entity, (string) $field);
+        }
       }
       if ($select) {
         $action->setSelect(array_values(array_unique($select)));

@@ -40,12 +40,23 @@ class CiviEntityTypeInstaller {
    * definitions, so a later invocation can retry it without reinstalling
    * types that succeeded before the interruption.
    *
+   * @param string[]|null $only
+   *   The entity type IDs to consider, or NULL for all of them. A cache
+   *   rebuild installs only the record types of multi-record custom groups:
+   *   installing the rest is post-update 5000's job, and Drush rebuilds
+   *   caches before it runs post-updates.
+   *
    * @return array{installed: string[], failed: array<string, string>}
    *   Stable installed IDs and failures keyed by entity type ID.
+   *
+   * @see \Drupal\civicrm_entity\CustomRecord\CustomRecordTypeSynchronizer
    */
-  public function installMissing(): array {
+  public function installMissing(?array $only = NULL): array {
     $this->entityTypeManager->clearCachedDefinitions();
     $definitions = $this->entityTypeManager->getDefinitions();
+    if ($only !== NULL) {
+      $definitions = array_intersect_key($definitions, array_flip($only));
+    }
     ksort($definitions);
     $installed = [];
     $failed = [];

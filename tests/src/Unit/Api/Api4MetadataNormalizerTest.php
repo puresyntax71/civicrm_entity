@@ -326,6 +326,32 @@ class Api4MetadataNormalizerTest extends TestCase {
   }
 
   /**
+   * A text area's row count is where API3 reports it, at the top level.
+   *
+   * FieldDefinitionProvider sizes the field's widget from it.
+   *
+   * @covers ::normalize
+   */
+  public function testTextAreaRowsArePopulated(): void {
+    $normalized = $this->normalizer()->normalize('activity', [
+      'name' => 'details',
+      'type' => 'Field',
+      'data_type' => 'Text',
+      'input_type' => 'RichTextEditor',
+      'input_attrs' => ['rows' => '8', 'cols' => 60],
+    ]);
+    $this->assertSame(8, $normalized['rows']);
+
+    $normalized = $this->normalizer()->normalize('activity', [
+      'name' => 'subject',
+      'type' => 'Field',
+      'data_type' => 'String',
+      'input_type' => 'Text',
+    ]);
+    $this->assertArrayNotHasKey('rows', $normalized);
+  }
+
+  /**
    * Builds a normalizer whose mapper leaves names untouched.
    */
   private function normalizer(bool $native = FALSE): Api4MetadataNormalizer {

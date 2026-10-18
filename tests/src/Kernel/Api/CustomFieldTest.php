@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Drupal\Tests\civicrm_entity\Kernel\Api;
 
 use Civi\Api4\Contact;
-use Civi\Api4\CustomValue;
 use Drupal\civicrm_entity\Api\CiviEntityFieldMapper;
 use Civi\Api4\CustomField;
 use Civi\Api4\CustomGroup;
@@ -38,6 +37,9 @@ final class CustomFieldTest extends CivicrmEntityTestBase {
 
   /**
    * Multi-record custom group name.
+   *
+   * Its values, base fields and CustomValue shape are covered by
+   * MultiRecordCustomFieldTest.
    */
   private string $multiGroup = 'CeTestMulti';
 
@@ -234,29 +236,6 @@ final class CustomFieldTest extends CivicrmEntityTestBase {
       $this->container->get('entity_field.manager')->clearCachedFieldDefinitions();
       $assertions($mode);
     }
-  }
-
-  /**
-   * A multi-record group reads back in the legacy CustomValue shape.
-   */
-  public function testMultiRecordCustomValues(): void {
-    $contactId = $this->createContact();
-    foreach (['First', 'Second'] as $value) {
-      CustomValue::create($this->multiGroup, FALSE)
-        ->addValue('entity_id', $contactId)
-        ->addValue('award', $value)
-        ->execute();
-    }
-
-    $values = $this->container->get('civicrm_entity.api')->get('CustomValue', [
-      'entity_id' => $contactId,
-      'return' => ['custom_' . $this->multiFieldId],
-    ]);
-
-    $this->assertArrayHasKey($this->multiFieldId, $values);
-    $row = $values[$this->multiFieldId];
-    $this->assertSame($this->multiFieldId, $row['id']);
-    $this->assertSame(['First', 'Second'], [$row[0], $row[1]]);
   }
 
   /**

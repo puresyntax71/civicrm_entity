@@ -9,5 +9,10 @@
  * Implements hook_install().
  */
 function civicrm_entity_bundles_install() {
-  drupal_flush_all_caches();
+  // The module installer has already rebuilt the container with this module,
+  // so the kernel is passed to flush the caches without rebuilding it again.
+  // During a Drupal 12 site install that rebuild left the installer kernel
+  // without its module list, and installing the themes failed (punch list
+  // I14).
+  drupal_flush_all_caches(\Drupal::service('kernel'));
 }

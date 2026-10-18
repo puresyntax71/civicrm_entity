@@ -3,6 +3,7 @@
 namespace Drupal\civicrm_entity;
 
 use Civi\Core\Container;
+use Drupal\civicrm_entity\Api\CiviEntityCapabilityRegistryInterface;
 use Drupal\civicrm_entity\Cache\CacheTags;
 use Drupal\Component\Transliteration\TransliterationInterface;
 use Drupal\Core\Cache\CacheBackendInterface;
@@ -38,6 +39,14 @@ final class SupportedEntities {
   private static ?array $info = NULL;
 
   /**
+   * The backend mode self::$info was read for.
+   *
+   * The record types of multi-record custom groups exist in `auto` and
+   * `api4_native` only, so the information differs by mode.
+   */
+  private static ?string $infoMode = NULL;
+
+  /**
    * Whether the entity information is being built.
    *
    * @var bool
@@ -54,14 +63,18 @@ final class SupportedEntities {
    *   The entity information, keyed by Drupal entity type ID.
    */
   public static function getInfo() {
-    if (self::$info !== NULL) {
+    $mode = self::mode();
+    if (self::$info !== NULL && self::$infoMode === $mode) {
       return self::$info;
     }
 
+    // One cache entry holds the information of each mode it was built for.
     $cache = self::cache();
     $cached = $cache?->get(self::CACHE_ID);
-    if ($cached !== NULL && $cached !== FALSE) {
-      return self::$info = $cached->data;
+    $by_mode = $cached ? array_intersect_key((array) $cached->data, array_flip(CiviEntityCapabilityRegistryInterface::MODES)) : [];
+    if (isset($by_mode[$mode])) {
+      self::$infoMode = $mode;
+      return self::$info = $by_mode[$mode];
     }
 
     // Building the information initializes CiviCRM. While CiviCRM boots it can
@@ -79,8 +92,10 @@ final class SupportedEntities {
     finally {
       self::$building = FALSE;
     }
-    $cache?->set(self::CACHE_ID, $info, CacheBackendInterface::CACHE_PERMANENT, [CacheTags::METADATA]);
+    $by_mode[$mode] = $info;
+    $cache?->set(self::CACHE_ID, $by_mode, CacheBackendInterface::CACHE_PERMANENT, [CacheTags::METADATA]);
 
+    self::$infoMode = $mode;
     return self::$info = $info;
   }
 
@@ -89,7 +104,17 @@ final class SupportedEntities {
    */
   public static function reset(): void {
     self::$info = NULL;
+    self::$infoMode = NULL;
     self::cache()?->delete(self::CACHE_ID);
+  }
+
+  /**
+   * The configured backend mode, or the fallback before there is a container.
+   */
+  private static function mode(): string {
+    return \Drupal::hasContainer() && \Drupal::hasService('civicrm_entity.capability_registry')
+      ? \Drupal::service('civicrm_entity.capability_registry')->getMode()
+      : CiviEntityCapabilityRegistryInterface::MODE_FALLBACK;
   }
 
   /**
@@ -826,6 +851,38 @@ final class SupportedEntities {
         }
       }
     }
+
+    // Each active multi-record custom group extending one of the types above
+    // gets a type for its records, in the modes that have them. Added after
+    // the locale tables: a record type is not translated per locale.
+    //
+    // @see docs/multi-record-phase-2-plan.md
+    $record_types = \Drupal::service('civicrm_entity.custom_record_types')->getTypes(array_keys($civicrm_entity_info));
+    foreach ($record_types as $entity_type => $record_type) {
+      if (isset($civicrm_entity_info[$entity_type])) {
+        continue;
+      }
+      $civicrm_entity_info[$entity_type] = [
+        'civicrm entity label' => $record_type['title'],
+        'civicrm entity name' => $record_type['api4'],
+        'label property' => 'id',
+        // The entity type's own ID, as for every CiviCRM Entity type: Views
+        // loads a relationship's entities only when its base is the type's
+        // base table. The rows are in the group's table, which
+        // CivicrmSql::query() puts in the query.
+        // @see \Drupal\views\Plugin\views\query\QueryPluginBase::getEntityTableInfo()
+        // Unused: a record's access is its parent's and its group's.
+        // @see \Drupal\civicrm_entity\CustomRecord\CustomRecordAccessHandler
+        'permissions' => [
+          'view' => [],
+          'update' => [],
+          'create' => [],
+          'delete' => [],
+        ],
+        'required' => ['entity_id' => TRUE],
+        'custom record' => $record_type,
+      ];
+    }
     return $civicrm_entity_info;
   }
 
@@ -899,6 +956,21 @@ final class SupportedEntities {
    *   The Drupal entity type, or FALSE if not available.
    */
   public static function getEntityType($objectName) {
+    // A multi-record custom group's records, which CiviCRM names after the
+    // group rather than after a table.
+    if (is_string($objectName) && str_starts_with($objectName, 'Custom_')) {
+      foreach (static::getInfo() as $entity_type => $info) {
+        if (isset($info['custom record']) && strcasecmp($info['custom record']['api4'], $objectName) === 0) {
+          // This information is rebuilt as soon as a group is written, the
+          // entity type definitions when their cache is next cleared. Until
+          // they agree, a type named here could not be loaded, and a CiviCRM
+          // hook forwarded to it would throw inside CiviCRM's write.
+          return \Drupal::entityTypeManager()->hasDefinition($entity_type) ? $entity_type : FALSE;
+        }
+      }
+      return FALSE;
+    }
+
     switch ($objectName) {
       case 'Individual':
       case 'Household':

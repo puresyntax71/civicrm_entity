@@ -11,9 +11,11 @@ use Drupal\civicrm_entity\CiviCrmApiInterface;
 use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Database\Database;
+use Drupal\Core\Logger\RfcLogLevel;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\civicrm_entity\Traits\CivicrmEntityTrait;
 use PHPUnit\Framework\Attributes\Group;
+use Psr\Log\AbstractLogger;
 
 /**
  * Tests caching of CiviCRM entities and its invalidation.
@@ -138,6 +140,71 @@ class CivicrmEntityCacheTest extends KernelTestBase {
     $this->api()->save('Relationship', ['id' => $relationship, 'contact_id_a' => $c]);
 
     $this->assertProbeInvalidated('old');
+    $this->assertProbeInvalidated('new');
+  }
+
+  /**
+   * Tests that a contact write reads the contact's references without errors.
+   *
+   * CiviCRM's hooks name a contact by its type, for which API3 has no API, so
+   * the references are read before the write through Contact instead.
+   */
+  public function testContactWriteReadsItsReferences(): void {
+    $household = (int) $this->api()->save('Contact', [
+      'contact_type' => 'Household',
+      'household_name' => 'Test household',
+    ])['id'];
+    $logger = new class() extends AbstractLogger {
+
+      /**
+       * The errors logged, each with the entity and the message.
+       *
+       * @var string[]
+       */
+      public array $errors = [];
+
+      /**
+       * {@inheritdoc}
+       */
+      public function log($level, string|\Stringable $message, array $context = []): void {
+        if ($level <= RfcLogLevel::ERROR) {
+          $this->errors[] = ($context['entity'] ?? '') . ': ' . ($context['message'] ?? $message);
+        }
+      }
+
+    };
+    $this->container->get('logger.factory')->addLogger($logger);
+
+    $this->api()->save('Contact', ['id' => $household, 'household_name' => 'Renamed household']);
+
+    $this->assertSame([], $logger->errors);
+  }
+
+  /**
+   * Tests that repointing a contact's reference invalidates its old target.
+   */
+  public function testRepointedContactReferenceInvalidatesTheOldTarget(): void {
+    $a = $this->createContact('Anne');
+    $b = $this->createContact('Ben');
+    $household = (int) $this->api()->save('Contact', [
+      'contact_type' => 'Household',
+      'household_name' => 'Test household',
+      'primary_contact_id' => $a,
+    ])['id'];
+
+    $this->primeProbe('old', ['civicrm_contact:' . $a]);
+    $this->primeProbe('new', ['civicrm_contact:' . $b]);
+
+    $this->api()->save('Contact', ['id' => $household, 'primary_contact_id' => $b]);
+
+    // API3's Contact.get does not return primary_contact_id, so in api3 the
+    // value before the write is never known.
+    if (static::API_BACKEND === CiviEntityCapabilityRegistryInterface::MODE_API3) {
+      $this->assertProbeValid('old');
+    }
+    else {
+      $this->assertProbeInvalidated('old');
+    }
     $this->assertProbeInvalidated('new');
   }
 

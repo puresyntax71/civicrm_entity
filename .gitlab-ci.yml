@@ -16,6 +16,16 @@ variables:
   # Composer job overrides this with dev-master below.
   CIVICRM_VERSION: "^6.16.5"
 
+  # civicrm-drupal-8 PR #134 (punch list I14) targets master and is applied to
+  # both targets below, so both take the module from master. It does not apply
+  # to a release yet: up to 6.19 the user hooks live in civicrm.user.inc, which
+  # PR #132 moved into civicrm.module on master. Master requires only
+  # civicrm-core >=5.21.0, so the stable core above still resolves. Go back to
+  # ${CIVICRM_VERSION} once a release includes #132 and #134.
+  CIVICRM_DRUPAL_VERSION: "dev-master"
+  CIVICRM_DRUPAL_PR_134: >-
+    {"Do not boot CiviCRM before civicrm_install() writes the settings file (civicrm-drupal-8 PR #134)":"https://github.com/civicrm/civicrm-drupal-8/pull/134.diff"}
+
   # CiviCRM requires a separate database schema.
   CIVICRM_DB_NAME: "db_civicrm"
 
@@ -55,6 +65,10 @@ variables:
 .composer-base:
   before_script:
     - composer config extra.enable-patching true
+    # composer-patches 1.x only warns about a patch that does not apply; a
+    # pipeline meant to prove a patch must not pass without it.
+    - composer config --json extra.composer-exit-on-patch-failure true
+    - composer config --json extra.patches.civicrm/civicrm-drupal-8 "$CIVICRM_DRUPAL_PR_134"
     - composer config extra.compile-mode all
     - composer config allow-plugins.civicrm/composer-compile-plugin true
     - composer config allow-plugins.civicrm/composer-downloads-plugin true
@@ -66,7 +80,7 @@ variables:
       "civicrm/civicrm-asset-plugin:~1.1"
       "civicrm/civicrm-core:${CIVICRM_VERSION}"
       "civicrm/civicrm-packages:${CIVICRM_VERSION}"
-      "civicrm/civicrm-drupal-8:${CIVICRM_VERSION}"
+      "civicrm/civicrm-drupal-8:${CIVICRM_DRUPAL_VERSION}"
 
 # -----------------------------------------------------------------------------
 # Current/stable target: Drupal 11.4 + PHP 8.4 + CiviCRM 6.16.x.
@@ -103,17 +117,25 @@ composer (next major):
       drupal/search_api
       drupal/typed_data
       drupal/views_bulk_operations
-    # CiviCRM PR #36580 adds runtime support for Guzzle 8 and PSR-7 3. Composer
-    # applies package patches after dependency resolution, so aliases are also
-    # needed to let the solver select Drupal 12's versions before applying it.
+    # Composer  applies package patches after dependency resolution, so aliases are
+    # also needed to let the solver select Drupal 12's versions before applying it.
     - >-
       composer require --no-update
       "guzzlehttp/guzzle:8.2.0 as 7.15.0"
       "guzzlehttp/psr7:3.1.0 as 2.13.1"
     - composer config extra.enable-patching true
+    - composer config --json extra.composer-exit-on-patch-failure true
+    - composer config --json extra.patches.civicrm/civicrm-drupal-8 "$CIVICRM_DRUPAL_PR_134"
+    # A drupal_flush_all_caches() during a site install leaves Drupal 12's
+    # installer kernel without its module list: rebuildContainer() empties it
+    # and InstallerKernel::initializeContainer() keeps the compiled container
+    # without restoring it. InstallerKernel::updateThemes() then fails while
+    # installing the themes. civicrm-core's FlushDrupal8 setup step flushes
+    # inside civicrm_install(), so every browser test fails in setUp. Local
+    # patch until a core issue has a merge request (punch list I14).
     - >-
-      composer config --json extra.patches.civicrm/civicrm-core
-      '{"Drupal 12 Guzzle 8 compatibility (CiviCRM PR #36580)":"https://github.com/civicrm/civicrm-core/pull/36580.diff"}'
+      composer config --json extra.patches.drupal/core
+      '{"Keep the installer kernel module list after rebuildContainer() (CiviCRM Entity punch list I14)":".gitlab-ci/patches/drupal-core-installer-kernel-module-list.patch"}'
     - composer config extra.compile-mode all
     - composer config allow-plugins.civicrm/composer-compile-plugin true
     - composer config allow-plugins.civicrm/composer-downloads-plugin true
@@ -125,7 +147,7 @@ composer (next major):
       "civicrm/civicrm-asset-plugin:~1.1"
       "civicrm/civicrm-core:${CIVICRM_VERSION}"
       "civicrm/civicrm-packages:${CIVICRM_VERSION}"
-      "civicrm/civicrm-drupal-8:${CIVICRM_VERSION}"
+      "civicrm/civicrm-drupal-8:${CIVICRM_DRUPAL_VERSION}"
 
 # Match the old pipeline behavior: report PHPCS failures without blocking the
 # development branch.
@@ -147,7 +169,7 @@ phpcs:
 # -----------------------------------------------------------------------------
 phpunit:
   # Each shard gets its own database and browser service containers.
-  parallel: 3
+  parallel: 5
 
   variables:
     _TARGET_DB_TYPE: "mysql"

@@ -3,6 +3,7 @@
 namespace Drupal\civicrm_entity\Plugin\Derivative;
 
 use Drupal\Component\Plugin\Derivative\DeriverBase;
+use Drupal\civicrm_entity\CustomRecord\CustomRecordAddLocalAction;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Plugin\Discovery\ContainerDeriverInterface;
@@ -69,6 +70,26 @@ class CivicrmEntityLocalAction extends DeriverBase implements ContainerDeriverIn
         'title' => $this->t('Add :label', [':label' => $entity_type->getLabel()]),
         'appears_on' => ["entity.$entity_type_id.collection"],
       ] + $base_plugin_definition;
+
+      // A multi-record group's records are also added from their parent's
+      // page, which passes the parent along.
+      $custom_record = $entity_type->get('civicrm_custom_record');
+      if ($custom_record && $route_name === "entity.$entity_type_id.add_form"
+        && isset($civicrm_entities[$custom_record['parent']])
+        && $civicrm_entities[$custom_record['parent']]->hasLinkTemplate('canonical')) {
+        $this->derivatives["civicrm_entity_add_record_$entity_type_id"] = [
+          'route_name' => $route_name,
+          'title' => $this->t('Add :label', [':label' => $custom_record['title']]),
+          'appears_on' => ['entity.' . $custom_record['parent'] . '.canonical'],
+          'class' => CustomRecordAddLocalAction::class,
+          'civicrm_parent_type' => $custom_record['parent'],
+          // The parent's page is cached with the action, and outlives the
+          // type when its group goes. Clearing the entity type definitions,
+          // as the group's going does, invalidates this tag.
+          // @see \Drupal\Core\Menu\LocalActionDefault::getCacheTags()
+          'cache_tags' => ['entity_types'],
+        ] + $base_plugin_definition;
+      }
     }
 
     return $this->derivatives;

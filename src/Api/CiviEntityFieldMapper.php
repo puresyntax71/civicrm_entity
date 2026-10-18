@@ -3,6 +3,7 @@
 namespace Drupal\civicrm_entity\Api;
 
 use Civi\Api4\CustomField;
+use Civi\Api4\Utils\CoreUtil;
 use Drupal\civicrm_entity\Schema\CiviEntitySchemaManifest;
 use Drupal\civicrm\Civicrm;
 
@@ -115,6 +116,9 @@ class CiviEntityFieldMapper {
    * Maps one stable field name to API4.
    */
   public function toApi4(string $entity, string $field): string {
+    if (($recordNames = $this->getCustomRecordNames($entity)) !== NULL) {
+      return $recordNames[$field] ?? $field;
+    }
     $entity = strtolower($entity);
     if (!$this->capabilityRegistry->isApi4Native() && isset(self::READ_FIELD_MAP[$entity][$field])) {
       return self::READ_FIELD_MAP[$entity][$field];
@@ -150,8 +154,9 @@ class CiviEntityFieldMapper {
    * Maps a stable value array to API4 and checks alias conflicts.
    */
   public function valuesToApi4(string $entity, array $values): array {
+    $recordNames = $this->getCustomRecordNames($entity);
     $entity = strtolower($entity);
-    if (!$this->capabilityRegistry->isApi4Native()) {
+    if ($recordNames === NULL && !$this->capabilityRegistry->isApi4Native()) {
       foreach (CiviEntitySchemaManifest::getAliasMap($entity) as $alias => $canonical) {
         $this->assertAliasesAgree($values, $alias, $canonical);
       }
@@ -161,7 +166,9 @@ class CiviEntityFieldMapper {
     // and a caller that contradicts itself should still hear about it.
     $mapped = [];
     foreach ($values as $field => $value) {
-      $api4Field = $this->valueNameToApi4($entity, (string) $field);
+      $api4Field = $recordNames !== NULL
+        ? $recordNames[$field] ?? (string) $field
+        : $this->valueNameToApi4($entity, (string) $field);
       if (array_key_exists($api4Field, $mapped) && $mapped[$api4Field] != $value) {
         throw new \InvalidArgumentException(sprintf('Conflicting values were provided for aliases of "%s".', $api4Field));
       }
@@ -174,6 +181,16 @@ class CiviEntityFieldMapper {
    * Maps an API4 record to stable field names and populates aliases.
    */
   public function recordFromApi4(string $entity, array $record): array {
+    // A record keeps API4's values in every mode, as there is no API3 shape
+    // for it to be compatible with.
+    if (($recordNames = $this->getCustomRecordNames($entity)) !== NULL) {
+      $customNames = array_flip($recordNames);
+      $mapped = [];
+      foreach ($record as $field => $value) {
+        $mapped[$customNames[$field] ?? $field] = $value;
+      }
+      return $mapped;
+    }
     $entity = strtolower($entity);
     $native = $this->capabilityRegistry->isApi4Native();
     $readMap = $native ? [] : array_flip(self::READ_FIELD_MAP[$entity] ?? []);
@@ -401,6 +418,25 @@ class CiviEntityFieldMapper {
   }
 
   /**
+   * Whether a custom_N field is a multi-value Country or StateProvince field.
+   *
+   * CiviCRM turns such a field's empty value into 0 (CRM-3415) and stores the
+   * list `\x010\x01`, which reads back as country 0, so it is cleared as a
+   * list of one empty item through API4, and not at all through API3 (punch
+   * list J13).
+   *
+   * @see \CRM_Core_BAO_CustomField::formatCustomField()
+   * @see docs/outstanding-punch-list.md
+   */
+  public static function isMultiValuePlaceField(string $fieldName): bool {
+    if (!preg_match('/^custom_(\d+)$/', $fieldName, $matches)) {
+      return FALSE;
+    }
+    $field = \CRM_Core_BAO_CustomField::getField((int) $matches[1]);
+    return $field && in_array($field['data_type'] ?? NULL, ['Country', 'StateProvince'], TRUE) && !empty($field['serialize']);
+  }
+
+  /**
    * Gets normalized metadata for a legacy custom_N field.
    */
   public function getCustomFieldMetadata(string $fieldName): array|false {
@@ -456,6 +492,105 @@ class CiviEntityFieldMapper {
       ];
     }
     return $metadata;
+  }
+
+  /**
+   * Lists the active multi-record custom groups extending an entity.
+   *
+   * API4 leaves a multi-record group off the entity it extends -- the group
+   * is an API4 entity of its own, Custom_<Group> -- so the entity's getFields
+   * never mentions it. CiviCRM's custom group cache answers instead, in every
+   * mode alike, and folds Individual, Household and Organization into Contact
+   * the way API4 does.
+   *
+   * Deliberately not memoised, for the reason getCustomFieldMetadataMultiple()
+   * gives. The group cache is CiviCRM's own and is cleared when a group or
+   * field changes.
+   *
+   * @param string $entity
+   *   The entity, in any spelling the capability registry accepts.
+   *
+   * @return array<string, array>
+   *   Keyed by group name: `id`, `name`, `title`, `table_name`,
+   *   `max_multiple`, and `fields`, which maps each active field's `custom_N`
+   *   to its name within the group.
+   *
+   * @see \Civi\Api4\Service\Spec\SpecGatherer::getCustomGroupFilters()
+   * @see docs/multi-record-custom-groups.md
+   */
+  public function getMultiRecordCustomGroups(string $entity): array {
+    $definition = $this->capabilityRegistry->getDefinition($entity);
+    $api4 = $definition['api4'] ?? NULL;
+    // A record is not extended by multi-record groups; its own fields are its
+    // columns, and must not be dropped from its select.
+    if (!$api4 || !empty($definition['custom_record'])) {
+      return [];
+    }
+    $this->civicrm->initialize();
+    try {
+      $extends = CoreUtil::getCustomGroupExtends($api4)['extends'] ?? NULL;
+      if (!$extends) {
+        return [];
+      }
+      $groups = \CRM_Core_BAO_CustomGroup::getAll([
+        'extends' => $extends,
+        'is_multiple' => TRUE,
+        'is_active' => TRUE,
+      ]);
+    }
+    catch (\Throwable) {
+      return [];
+    }
+    $multiRecord = [];
+    foreach ($groups as $group) {
+      $fields = [];
+      foreach ($group['fields'] ?? [] as $field) {
+        $fields['custom_' . $field['id']] = $field['name'];
+      }
+      if ($fields) {
+        $multiRecord[$group['name']] = [
+          'id' => (int) $group['id'],
+          'name' => $group['name'],
+          'title' => $group['title'] ?? $group['name'],
+          'table_name' => $group['table_name'] ?? NULL,
+          'max_multiple' => isset($group['max_multiple']) && $group['max_multiple'] !== '' ? (int) $group['max_multiple'] : NULL,
+          'fields' => $fields,
+        ];
+      }
+    }
+    return $multiRecord;
+  }
+
+  /**
+   * The `custom_N` names of an entity's multi-record custom fields.
+   *
+   * @return array<string, string>
+   *   The group name of each field, keyed by `custom_N`.
+   */
+  public function getMultiRecordCustomFieldNames(string $entity): array {
+    $names = [];
+    foreach ($this->getMultiRecordCustomGroups($entity) as $groupName => $group) {
+      $names += array_fill_keys(array_keys($group['fields']), $groupName);
+    }
+    return $names;
+  }
+
+  /**
+   * A multi-record group's field names, when the entity is its records.
+   *
+   * API4 names a record's fields without the group (`award`), where the
+   * entity a group extends sees `Awards.award`. The shared registry above maps
+   * API4 names to `custom_N` for every entity alike, so a bare name kept
+   * there would rename a field of the same name on any entity -- a group
+   * field called `title` would turn Event's title into `custom_N`. This map
+   * is consulted for the record entity alone.
+   *
+   * @return array<string, string>|null
+   *   Each active field's name within the group, keyed by `custom_N`, or NULL
+   *   when the entity is not a multi-record group's records.
+   */
+  private function getCustomRecordNames(string $entity): ?array {
+    return $this->capabilityRegistry->getCustomRecordGroup($entity)['fields'] ?? NULL;
   }
 
   /**
