@@ -131,10 +131,11 @@ class Api4QueryTranslationTest extends TestCase {
   public static function readDefaultProvider(): array {
     return [
       'contact excludes deleted' => ['contact', 'Contact', [['is_deleted', '=', FALSE]]],
-      'contribution excludes test and templates' => ['contribution', 'Contribution', [
-        ['is_test', '=', FALSE],
-        ['is_template', '=', FALSE],
-      ]],
+      'contribution excludes test and templates' => [
+        'contribution',
+        'Contribution',
+        [['is_test', '=', FALSE], ['is_template', '=', FALSE]],
+      ],
       'participant excludes test' => ['participant', 'Participant', [['is_test', '=', FALSE]]],
       'pledge excludes test' => ['pledge', 'Pledge', [['is_test', '=', FALSE]]],
       'group contact defaults to Added' => ['group_contact', 'GroupContact', [['status', '=', 'Added']]],
@@ -245,6 +246,7 @@ class QueryActionDouble extends AbstractQueryAction {
   /**
    * {@inheritdoc}
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps, PSR2.Methods.MethodDeclaration.Underscore
   public function _run(Result $result) {
     $result->exchangeArray($this->records);
   }

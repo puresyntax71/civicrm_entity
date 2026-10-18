@@ -101,7 +101,7 @@ class CiviEntityParityCommandTest extends TestCase {
   }
 
   /**
-   * Zero successful samples, absent rows, and inventory drift fail required mode.
+   * Zero successful samples, absent rows or inventory drift fail required mode.
    *
    * @covers \Drupal\civicrm_entity\Drush\Commands\CiviEntityParityCommand::requiredStatus
    */
@@ -121,7 +121,9 @@ class CiviEntityParityCommandTest extends TestCase {
    */
   public function testRequiredCoverageAcceptsCompleteContractResult(): void {
     $coverage = self::coverage();
-    $coverage['unsupported'] = [['pass' => 'write', 'entity_type' => 'civicrm_contact', 'mode' => 'api4_native', 'stage' => 'delete']];
+    $coverage['unsupported'] = [
+      ['pass' => 'write', 'entity_type' => 'civicrm_contact', 'mode' => 'api4_native', 'stage' => 'delete'],
+    ];
     $result = self::parityResult(1, 'unsupported');
     $output = new BufferedOutput();
 
@@ -135,7 +137,9 @@ class CiviEntityParityCommandTest extends TestCase {
    */
   public function testRequiredCoverageRejectsMissingDeclaredUnsupportedResult(): void {
     $coverage = self::coverage();
-    $coverage['unsupported'] = [['pass' => 'write', 'entity_type' => 'civicrm_contact', 'mode' => 'api4_native', 'stage' => 'delete']];
+    $coverage['unsupported'] = [
+      ['pass' => 'write', 'entity_type' => 'civicrm_contact', 'mode' => 'api4_native', 'stage' => 'delete'],
+    ];
     $output = new BufferedOutput();
 
     $this->assertSame(Command::FAILURE, $this->invoke($this->command(), 'requiredStatus', self::parityResult(1), $coverage, $output));
@@ -164,7 +168,11 @@ class CiviEntityParityCommandTest extends TestCase {
       $document = json_decode($tester->getDisplay(), TRUE, 512, JSON_THROW_ON_ERROR);
 
       $this->assertSame(Command::FAILURE, $status);
-      $this->assertSame(['required read has insufficient successful samples: civicrm_contact / auto', 'required read has insufficient successful samples: civicrm_contact / api3', 'required read has insufficient successful samples: civicrm_contact / api4_native'], $document['required_coverage']['violations']);
+      $this->assertSame([
+        'required read has insufficient successful samples: civicrm_contact / auto',
+        'required read has insufficient successful samples: civicrm_contact / api3',
+        'required read has insufficient successful samples: civicrm_contact / api4_native',
+      ], $document['required_coverage']['violations']);
     }
     finally {
       unlink($path);
@@ -179,9 +187,20 @@ class CiviEntityParityCommandTest extends TestCase {
       'invalid json' => ['{', 'not valid JSON'],
       'missing versioned section' => [json_encode(['version' => 1]), 'must contain only'],
       'duplicate modes' => [json_encode(self::coverage(['modes' => ['auto', 'auto']])), 'distinct supported'],
-      'empty read coverage' => [json_encode(self::coverage(['read' => ['entities' => [], 'minimum_samples' => 1]])), 'read entities'],
-      'zero samples' => [json_encode(self::coverage(['read' => ['entities' => ['civicrm_contact'], 'minimum_samples' => 0]])), 'minimum_samples'],
-      'malformed unsupported row' => [json_encode(self::coverage(['unsupported' => [['pass' => 'write', 'entity_type' => 'civicrm_contact', 'mode' => 'auto']] ])), 'unsupported entries'],
+      'empty read coverage' => [
+        json_encode(self::coverage(['read' => ['entities' => [], 'minimum_samples' => 1]])),
+        'read entities',
+      ],
+      'zero samples' => [
+        json_encode(self::coverage(['read' => ['entities' => ['civicrm_contact'], 'minimum_samples' => 0]])),
+        'minimum_samples',
+      ],
+      'malformed unsupported row' => [
+        json_encode(self::coverage([
+          'unsupported' => [['pass' => 'write', 'entity_type' => 'civicrm_contact', 'mode' => 'auto']],
+        ])),
+        'unsupported entries',
+      ],
     ];
   }
 

@@ -77,11 +77,12 @@ class BundleHooks {
    * schema install and tries to add a `bundle` column to CiviCRM's own table
    * (it only fails when CiviCRM lives in a separate database), and
    * CivicrmEntityViewsData emits filter, sort and argument handlers that query
-   * a column that does not exist. `bundle` is therefore deliberately not a
-   * Views field or filter; Views filter on the type property instead.
+   * a column that does not exist (upgrade-test finding F-UT13). `bundle` is
+   * therefore deliberately not a Views field or filter; Views filter on the
+   * type property instead.
    *
    * @see \Drupal\civicrm_entity_bundles\Plugin\Field\BundleFieldItemList
-   * @see docs/upgrade-test-d11-4x-to-5x.md, finding F-UT13
+   * @see docs/upgrade-test-d11-4x-to-5x.md
    */
   #[Hook('entity_base_field_info')]
   public function entityBaseFieldInfo(EntityTypeInterface $entity_type): array {
@@ -128,9 +129,9 @@ class BundleHooks {
   /**
    * Implements hook_entity_bundle_field_info().
    *
-   * Ensures CiviCRM Entity types have field config instances across all bundles
-   * by cloning field configs from the root bundle. Also creates BaseFieldOverrides
-   * for any base fields not yet present.
+   * Ensures CiviCRM Entity types have field config instances across all
+   * bundles by cloning field configs from the root bundle. Also creates
+   * BaseFieldOverrides for any base fields not yet present.
    *
    * @see field_entity_bundle_field_info()
    */

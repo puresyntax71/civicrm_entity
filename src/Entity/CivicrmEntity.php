@@ -99,11 +99,8 @@ class CivicrmEntity extends ContentEntityBase {
    *
    * @var bool
    */
-  /**
-   * @codingStandardsIgnoreStart
-   */
+  // phpcs:ignore Drupal.NamingConventions.ValidVariableName.LowerCamelName
   public $drupal_crud = FALSE;
-  // @codingStandardsIgnoreEnd
 
   /**
    * {@inheritdoc}

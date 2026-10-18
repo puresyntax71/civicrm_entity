@@ -139,15 +139,6 @@ final class Api4NativeFieldNamesTest extends CivicrmEntityTestBase {
   }
 
   /**
-   * API3-only fields are not present.
-   *
-   * These are the losses that matter operationally: they were real base
-   * fields, configuration can refer to them, and API4 has no equivalent. The
-   * Contact and Address entries are CiviCRM Entity's own adapter fields; the
-   * Contribution ones are API3 pseudo-fields and BAO control parameters.
-   */
-
-  /**
    * The entity label key follows the renamed field.
    *
    * Contribution's label key is `contribution_source`, which native spells
@@ -163,7 +154,12 @@ final class Api4NativeFieldNamesTest extends CivicrmEntityTestBase {
   }
 
   /**
+   * API3-only fields are not present.
    *
+   * These are the losses that matter operationally: they were real base
+   * fields, configuration can refer to them, and API4 has no equivalent. The
+   * Contact and Address entries are CiviCRM Entity's own adapter fields; the
+   * Contribution ones are API3 pseudo-fields and BAO control parameters.
    */
   public function testApi3OnlyFieldsAreAbsent(): void {
     $expected = [

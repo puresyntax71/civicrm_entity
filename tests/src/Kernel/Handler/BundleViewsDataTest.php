@@ -8,13 +8,13 @@ use PHPUnit\Framework\Attributes\Group;
 /**
  * The bundle field of a bundled CiviCRM entity type is computed, not stored.
  *
- * civicrm_entity_bundles adds `bundle` to civicrm_activity and civicrm_event;
- * BundleFieldItemList derives it from activity_type_id / event_type_id and no
- * table holds it. Marking the definition computed is what keeps it out of the
- * field storage definitions: otherwise enabling the submodule runs core's
- * shared-table schema install against CiviCRM's own table, and Views gets
- * filter, sort and argument handlers on a column that does not exist
- * (upgrade-test finding F-UT13, corrected 2026-09-08; see
+ * The civicrm_entity_bundles submodule adds `bundle` to civicrm_activity and
+ * civicrm_event; BundleFieldItemList derives it from activity_type_id /
+ * event_type_id and no table holds it. Marking the definition computed is what
+ * keeps it out of the field storage definitions: otherwise enabling the
+ * submodule runs core's shared-table schema install against CiviCRM's own
+ * table, and Views gets filter, sort and argument handlers on a column that
+ * does not exist (upgrade-test finding F-UT13, corrected 2026-09-08; see
  * docs/bundle-field-computed.md in ce-docs). `bundle` is deliberately absent
  * from Views data; Views filter on the type property instead.
  */

@@ -20,6 +20,7 @@
  * on 5.0.x.
  */
 
+use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Component\Serialization\Yaml;
 
 /**
@@ -276,7 +277,7 @@ function ce_bundle_names(string $type): array {
 /**
  * The raw CiviCRM option key behind a bundle machine name.
  *
- * civicrm_entity derives bundle machine names from option *labels* through
+ * CiviCRM Entity derives bundle machine names from option *labels* through
  * SupportedEntities::optionToMachineName(). This maps back to the numeric
  * option value, which is what a CiviCRM API call needs.
  *
@@ -292,7 +293,7 @@ function ce_bundle_raw_value(string $type, string $bundle): ?string {
   if (!class_exists('\Drupal\civicrm_entity\SupportedEntities')) {
     return NULL;
   }
-  $info = \Drupal\civicrm_entity\SupportedEntities::getInfo();
+  $info = SupportedEntities::getInfo();
   if (empty($info[$type]['civicrm entity name']) || empty($info[$type]['bundle property'])) {
     return NULL;
   }
@@ -310,7 +311,7 @@ function ce_bundle_raw_value(string $type, string $bundle): ?string {
   }
   $transliteration = \Drupal::service('transliteration');
   foreach ($options as $key => $label) {
-    $machine = \Drupal\civicrm_entity\SupportedEntities::optionToMachineName((string) $label, $transliteration);
+    $machine = SupportedEntities::optionToMachineName((string) $label, $transliteration);
     if ($machine === $bundle) {
       return (string) $key;
     }

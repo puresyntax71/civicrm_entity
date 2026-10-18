@@ -146,7 +146,13 @@ class CiviEntityParityTest extends TestCase {
     $baseline = [1 => ['id' => 1, 'financial_type_id' => 1, 'total_amount' => '10.00']];
     $other = [1 => ['id' => 1, 'financial_type_id' => '', 'total_amount' => '12.00']];
 
-    $result = $this->invoke('diff', $baseline, $other, [], FALSE, [], [], ['financial_type_id' => ['predicate' => 'empty', 'api3_side' => 'other', 'reason' => 'API3 returns an empty string here.']]);
+    $result = $this->invoke('diff', $baseline, $other, [], FALSE, [], [], [
+      'financial_type_id' => [
+        'predicate' => 'empty',
+        'api3_side' => 'other',
+        'reason' => 'API3 returns an empty string here.',
+      ],
+    ]);
 
     $this->assertSame(['financial_type_id'], $result['known_diffs']);
     $this->assertSame(['total_amount'], array_keys($result['value_diffs']));
@@ -263,7 +269,13 @@ class CiviEntityParityTest extends TestCase {
       FALSE,
       [],
       [],
-      ['financial_type_id' => ['predicate' => 'empty', 'api3_side' => 'other', 'reason' => 'API3 returns an empty string here.']],
+      [
+        'financial_type_id' => [
+          'predicate' => 'empty',
+          'api3_side' => 'other',
+          'reason' => 'API3 returns an empty string here.',
+        ],
+      ],
     );
 
     $this->assertSame([], $result['known_diffs']);
@@ -281,22 +293,64 @@ class CiviEntityParityTest extends TestCase {
   }
 
   /**
-   * Each bounded predicate has a positive, a different-value, and reversed-side case.
+   * Each bounded predicate has a positive, different-value and reversed case.
    */
   public static function knownDifferencePredicateProvider(): array {
     return [
       'missing on API3 side' => [['predicate' => 'missing', 'api3_side' => 'baseline'], NULL, 'USD', 'baseline', TRUE],
       'missing on API4 side' => [['predicate' => 'missing', 'api3_side' => 'baseline'], 'USD', NULL, 'other', FALSE],
-      'missing with API3 side reversed' => [['predicate' => 'missing', 'api3_side' => 'other'], NULL, 'USD', 'baseline', FALSE],
+      'missing with API3 side reversed' => [
+        ['predicate' => 'missing', 'api3_side' => 'other'],
+        NULL,
+        'USD',
+        'baseline',
+        FALSE,
+      ],
       'empty on API3 side' => [['predicate' => 'empty', 'api3_side' => 'baseline'], '', 'USD', NULL, TRUE],
       'empty on API4 side' => [['predicate' => 'empty', 'api3_side' => 'baseline'], 'USD', '', NULL, FALSE],
       'empty with API3 side reversed' => [['predicate' => 'empty', 'api3_side' => 'other'], '', 'USD', NULL, FALSE],
-      'serialized shape on API3 side' => [['predicate' => 'serialized_shape', 'api3_side' => 'baseline', 'api3_shape' => 'array'], ['a'], 'a', NULL, TRUE],
-      'different serialized shape' => [['predicate' => 'serialized_shape', 'api3_side' => 'baseline', 'api3_shape' => 'array'], ['a'], ['a'], NULL, FALSE],
-      'serialized shape with API3 side reversed' => [['predicate' => 'serialized_shape', 'api3_side' => 'other', 'api3_shape' => 'array'], ['a'], 'a', NULL, FALSE],
-      'fixture currency relationship' => [['predicate' => 'fixture_currency', 'api3_side' => 'baseline', 'api3_value' => '', 'other_value' => 'USD'], '', 'USD', NULL, TRUE],
-      'different fixture currency' => [['predicate' => 'fixture_currency', 'api3_side' => 'baseline', 'api3_value' => '', 'other_value' => 'USD'], '', 'CAD', NULL, FALSE],
-      'fixture currency with API3 side reversed' => [['predicate' => 'fixture_currency', 'api3_side' => 'other', 'api3_value' => '', 'other_value' => 'USD'], '', 'USD', NULL, FALSE],
+      'serialized shape on API3 side' => [
+        ['predicate' => 'serialized_shape', 'api3_side' => 'baseline', 'api3_shape' => 'array'],
+        ['a'],
+        'a',
+        NULL,
+        TRUE,
+      ],
+      'different serialized shape' => [
+        ['predicate' => 'serialized_shape', 'api3_side' => 'baseline', 'api3_shape' => 'array'],
+        ['a'],
+        ['a'],
+        NULL,
+        FALSE,
+      ],
+      'serialized shape with API3 side reversed' => [
+        ['predicate' => 'serialized_shape', 'api3_side' => 'other', 'api3_shape' => 'array'],
+        ['a'],
+        'a',
+        NULL,
+        FALSE,
+      ],
+      'fixture currency relationship' => [
+        ['predicate' => 'fixture_currency', 'api3_side' => 'baseline', 'api3_value' => '', 'other_value' => 'USD'],
+        '',
+        'USD',
+        NULL,
+        TRUE,
+      ],
+      'different fixture currency' => [
+        ['predicate' => 'fixture_currency', 'api3_side' => 'baseline', 'api3_value' => '', 'other_value' => 'USD'],
+        '',
+        'CAD',
+        NULL,
+        FALSE,
+      ],
+      'fixture currency with API3 side reversed' => [
+        ['predicate' => 'fixture_currency', 'api3_side' => 'other', 'api3_value' => '', 'other_value' => 'USD'],
+        '',
+        'USD',
+        NULL,
+        FALSE,
+      ],
     ];
   }
 

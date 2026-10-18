@@ -427,7 +427,7 @@ class CiviEntityConfigRewriter {
   }
 
   /**
-   * Restores active configuration, including an object created by a failed write.
+   * Restores active config, including an object a failed write created.
    */
   private function restoreConfigState(string $name, ?array $values): void {
     $config = $this->configFactory->getEditable($name);
@@ -715,12 +715,13 @@ class CiviEntityConfigRewriter {
         $destinationBefore = $this->captureConfigState($destinationName);
         try {
           $destination->save();
-        // The old override's base field no longer exists in the target mode,
-        // and BaseFieldOverride::postDelete() hands that (NULL) definition to
-        // the storage's onFieldDefinitionUpdate(), which is a TypeError with
-        // no guard to reach for. Nothing needs notifying about a field that is
-        // gone, so the configuration object is removed directly and the field
-        // definition caches are cleared, which is all the entity hook does.
+          // The old override's base field no longer exists in the target
+          // mode, and BaseFieldOverride::postDelete() hands that (NULL)
+          // definition to the storage's onFieldDefinitionUpdate(), which is a
+          // TypeError with no guard to reach for. Nothing needs notifying about
+          // a field that is gone, so the configuration object is removed
+          // directly and the field definition caches are cleared, which is all
+          // the entity hook does.
           $this->deleteConfigObject($sourceName);
         }
         catch (\Throwable $throwable) {

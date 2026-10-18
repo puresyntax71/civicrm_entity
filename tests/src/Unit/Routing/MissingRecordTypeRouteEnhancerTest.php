@@ -95,7 +95,11 @@ final class MissingRecordTypeRouteEnhancerTest extends UnitTestCase {
    */
   private function fieldUiRoute(string $entity_type_id): array {
     $route = new Route("/admin/$entity_type_id/fields", ['entity_type_id' => $entity_type_id], [], ['_field_ui' => TRUE]);
-    return [RouteObjectInterface::ROUTE_OBJECT => $route, 'entity_type_id' => $entity_type_id, 'bundle' => $entity_type_id];
+    return [
+      RouteObjectInterface::ROUTE_OBJECT => $route,
+      'entity_type_id' => $entity_type_id,
+      'bundle' => $entity_type_id,
+    ];
   }
 
 }

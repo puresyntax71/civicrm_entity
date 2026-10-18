@@ -191,6 +191,13 @@ class CiviEntityTypeInstaller {
    *   Installed entity type IDs.
    * @param array<string, string> $failed
    *   Failures keyed by entity type ID.
+   * @param string $entityTypeId
+   *   The entity type whose attempt marker could not be cleaned up.
+   * @param bool $installedByThisInvocation
+   *   Whether this run installed the entity type, so it is taken back out of
+   *   $installed.
+   * @param string $message
+   *   The failure message, appended to any failure already recorded.
    */
   private function recordCleanupFailure(array &$installed, array &$failed, string $entityTypeId, bool $installedByThisInvocation, string $message): void {
     if (isset($failed[$entityTypeId])) {

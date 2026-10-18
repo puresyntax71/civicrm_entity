@@ -78,37 +78,94 @@ class CiviEntityParity {
    */
   private const KNOWN_API3_READ_DIFFERENCES = [
     'address' => [
-      'world_region' => ['predicate' => 'missing', 'reason' => 'API3 never computes world_region on read; auto derives it through the API4 country/region join.'],
+      'world_region' => [
+        'predicate' => 'missing',
+        'reason' => 'API3 never computes world_region on read; auto derives it through the API4 country/region join.',
+      ],
     ],
     'contact' => [
-      'preferred_mail_format' => ['predicate' => 'missing', 'reason' => 'API3 omits this deprecated column even when asked.'],
-      'email_greeting_display' => ['predicate' => 'missing', 'reason' => 'API3 omits the *_display greeting columns even when asked.'],
-      'postal_greeting_display' => ['predicate' => 'missing', 'reason' => 'API3 omits the *_display greeting columns even when asked.'],
-      'addressee_display' => ['predicate' => 'missing', 'reason' => 'API3 omits the *_display greeting columns even when asked.'],
+      'preferred_mail_format' => [
+        'predicate' => 'missing',
+        'reason' => 'API3 omits this deprecated column even when asked.',
+      ],
+      'email_greeting_display' => [
+        'predicate' => 'missing',
+        'reason' => 'API3 omits the *_display greeting columns even when asked.',
+      ],
+      'postal_greeting_display' => [
+        'predicate' => 'missing',
+        'reason' => 'API3 omits the *_display greeting columns even when asked.',
+      ],
+      'addressee_display' => [
+        'predicate' => 'missing',
+        'reason' => 'API3 omits the *_display greeting columns even when asked.',
+      ],
     ],
     'contribution' => [
-      'financial_type_id' => ['predicate' => 'empty', 'reason' => 'API3 Contribution.get returns an empty string for financial_type_id whenever it is requested explicitly (CiviCRM 6.19.alpha1); the default read returns it.'],
+      'financial_type_id' => [
+        'predicate' => 'empty',
+        'reason' => 'API3 Contribution.get returns an empty string for financial_type_id whenever it is requested explicitly (CiviCRM 6.19.alpha1); the default read returns it.',
+      ],
     ],
     'mailing' => [
-      'template_options' => ['predicate' => 'serialized_shape', 'api3_shape' => 'array', 'reason' => 'API3 Mailing unserializes this JSON column where API3 PaymentProcessor does not; documented residual (serialized-fields.md).'],
+      'template_options' => [
+        'predicate' => 'serialized_shape',
+        'api3_shape' => 'array',
+        'reason' => 'API3 Mailing unserializes this JSON column where API3 PaymentProcessor does not; documented residual (serialized-fields.md).',
+      ],
     ],
     'membership_type' => [
-      'relationship_type_id' => ['predicate' => 'serialized_shape', 'api3_shape' => 'array', 'reason' => 'API3 MembershipType unserializes a separator column holding no separator; documented residual (serialized-fields.md).'],
-      'relationship_direction' => ['predicate' => 'serialized_shape', 'api3_shape' => 'array', 'reason' => 'API3 MembershipType unserializes a separator column holding no separator; documented residual (serialized-fields.md).'],
+      'relationship_type_id' => [
+        'predicate' => 'serialized_shape',
+        'api3_shape' => 'array',
+        'reason' => 'API3 MembershipType unserializes a separator column holding no separator; documented residual (serialized-fields.md).',
+      ],
+      'relationship_direction' => [
+        'predicate' => 'serialized_shape',
+        'api3_shape' => 'array',
+        'reason' => 'API3 MembershipType unserializes a separator column holding no separator; documented residual (serialized-fields.md).',
+      ],
     ],
     'participant' => [
-      'fee_level' => ['predicate' => 'missing', 'reason' => 'The storage sends Participant no return list and API3 default read omits fee_level.'],
-      'created_date' => ['predicate' => 'missing', 'reason' => 'The storage sends Participant no return list and API3 default read omits created_date.'],
-      'role_id' => ['predicate' => 'missing', 'reason' => 'The storage sends Participant no return list and API3 default read omits role_id; measured 2026-09-03 against api4_native, which returns it as a list.'],
+      'fee_level' => [
+        'predicate' => 'missing',
+        'reason' => 'The storage sends Participant no return list and API3 default read omits fee_level.',
+      ],
+      'created_date' => [
+        'predicate' => 'missing',
+        'reason' => 'The storage sends Participant no return list and API3 default read omits created_date.',
+      ],
+      'role_id' => [
+        'predicate' => 'missing',
+        'reason' => 'The storage sends Participant no return list and API3 default read omits role_id; measured 2026-09-03 against api4_native, which returns it as a list.',
+      ],
     ],
     'pledge' => [
-      'currency' => ['predicate' => 'fixture_currency', 'api3_value' => '', 'other_value' => 'USD', 'reason' => 'On the seeded fixture, API3 reads no joined contribution currency while API4 reads the Pledge currency (USD).'],
-      'initial_reminder_day' => ['predicate' => 'missing', 'reason' => 'API3 Pledge.get omits initial_reminder_day even when asked.'],
-      'additional_reminder_day' => ['predicate' => 'missing', 'reason' => 'API3 Pledge.get omits additional_reminder_day even when asked.'],
-      'status_id' => ['predicate' => 'missing', 'reason' => 'API3 Pledge.get omits pledge_status_id for some pledges (fixture id 2).'],
+      'currency' => [
+        'predicate' => 'fixture_currency',
+        'api3_value' => '',
+        'other_value' => 'USD',
+        'reason' => 'On the seeded fixture, API3 reads no joined contribution currency while API4 reads the Pledge currency (USD).',
+      ],
+      'initial_reminder_day' => [
+        'predicate' => 'missing',
+        'reason' => 'API3 Pledge.get omits initial_reminder_day even when asked.',
+      ],
+      'additional_reminder_day' => [
+        'predicate' => 'missing',
+        'reason' => 'API3 Pledge.get omits additional_reminder_day even when asked.',
+      ],
+      'status_id' => [
+        'predicate' => 'missing',
+        'reason' => 'API3 Pledge.get omits pledge_status_id for some pledges (fixture id 2).',
+      ],
     ],
     'price_set' => [
-      'extends' => ['predicate' => 'serialized_shape', 'api3_shape' => 'scalar', 'reason' => 'Non-canonical stored bytes in CiviCRM sample data (row 5); documented residual (serialized-fields.md).'],
+      'extends' => [
+        'predicate' => 'serialized_shape',
+        'api3_shape' => 'scalar',
+        'reason' => 'Non-canonical stored bytes in CiviCRM sample data (row 5); documented residual (serialized-fields.md).',
+      ],
     ],
   ];
 

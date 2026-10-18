@@ -82,13 +82,15 @@ final class CiviEntityConfigRewriteCommandTest extends TestCase {
    */
   public function testDeclinedJsonApplyIsOneDocument(): void {
     $rewriter = $this->createMock(CiviEntityConfigRewriter::class);
-    $rewriter->expects($this->once())->method('planStatic')->willReturn([[
-      'config' => 'views.view.example',
-      'entity_type' => 'civicrm_activity',
-      'location' => 'default.filters',
-      'from' => 'assignee_id',
-      'to' => 'assignee_contact_id',
-    ]]);
+    $rewriter->expects($this->once())->method('planStatic')->willReturn([
+      [
+        'config' => 'views.view.example',
+        'entity_type' => 'civicrm_activity',
+        'location' => 'default.filters',
+        'from' => 'assignee_id',
+        'to' => 'assignee_contact_id',
+      ],
+    ]);
     $rewriter->expects($this->never())->method('applyStatic');
     $snapshots = $this->createMock(CiviEntityConfigSnapshotManagerInterface::class);
     $snapshots->expects($this->never())->method('create');

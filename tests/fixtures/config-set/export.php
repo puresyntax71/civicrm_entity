@@ -24,10 +24,12 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Serialization\Yaml;
+
 require_once __DIR__ . '/lib.php';
 
 /**
- * Drops display dependencies (and components) on field configs that do not exist.
+ * Drops display dependencies and components on field configs that are gone.
  *
  * @param string $name
  *   The display's configuration name.
@@ -162,7 +164,7 @@ foreach ($storage->listAll() as $name) {
 // The settings snapshot, whole; apply-settings.php picks the keys it merges.
 $settings = \Drupal::config('civicrm_entity.settings')->getRawData();
 unset($settings['_core']);
-file_put_contents($settings_dir . '/civicrm_entity.settings.yml', \Drupal\Core\Serialization\Yaml::encode($settings));
+file_put_contents($settings_dir . '/civicrm_entity.settings.yml', Yaml::encode($settings));
 
 // Custom field name => id, for translating site/ objects onto another site.
 try {

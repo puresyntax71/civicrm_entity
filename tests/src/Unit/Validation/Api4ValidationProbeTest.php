@@ -175,6 +175,7 @@ class OverriddenCreateAction extends DAOCreateAction {
   /**
    * {@inheritdoc}
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps, PSR2.Methods.MethodDeclaration.Underscore
   public function _run(Result $result) {
     $this->executed = TRUE;
   }
@@ -194,6 +195,7 @@ class OverriddenUpdateAction extends DAOUpdateAction {
   /**
    * {@inheritdoc}
    */
+  // phpcs:ignore Drupal.NamingConventions.ValidFunctionName.ScopeNotCamelCaps, PSR2.Methods.MethodDeclaration.Underscore
   public function _run(Result $result) {
     $this->executed = TRUE;
   }

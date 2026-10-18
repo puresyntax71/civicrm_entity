@@ -54,7 +54,11 @@ class CivicrmEntityTest extends TestCase {
       'empty JSON map' => [\CRM_Core_DAO::SERIALIZE_JSON, [['value' => '[]']], []],
       'PHP map' => [\CRM_Core_DAO::SERIALIZE_PHP, [['value' => 'a:1:{s:4:"card";s:4:"Visa";}']], ['card' => 'Visa']],
       'empty PHP map' => [\CRM_Core_DAO::SERIALIZE_PHP, [['value' => 'a:0:{}']], []],
-      'comma-key-value map' => [\CRM_Core_DAO::SERIALIZE_COMMA_KEY_VALUE, [['value' => 'card=Visa']], ['card' => 'Visa']],
+      'comma-key-value map' => [
+        \CRM_Core_DAO::SERIALIZE_COMMA_KEY_VALUE,
+        [['value' => 'card=Visa']],
+        ['card' => 'Visa'],
+      ],
       'empty comma-key-value map' => [\CRM_Core_DAO::SERIALIZE_COMMA_KEY_VALUE, [['value' => '']], []],
       // FieldItemList::setValue(NULL) clears its item list entirely.
       'NULL clear' => [\CRM_Core_DAO::SERIALIZE_JSON, [], NULL],
@@ -182,10 +186,16 @@ class CivicrmEntityTest extends TestCase {
       public function __construct(protected ?string $stored) {
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function isEmpty() {
         return $this->stored === NULL;
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function __get($name) {
         return $name === 'value' ? $this->stored : NULL;
       }
@@ -202,10 +212,16 @@ class CivicrmEntityTest extends TestCase {
       public function __construct(protected ?EntityInterface $target) {
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function isEmpty() {
         return FALSE;
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function __get($name) {
         return $name === 'entity' ? $this->target : NULL;
       }
@@ -222,14 +238,23 @@ class CivicrmEntityTest extends TestCase {
       public function __construct(protected string $stored, protected array $offered) {
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function isEmpty() {
         return FALSE;
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function __get($name) {
         return $name === 'value' ? $this->stored : NULL;
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function getSettableValues($account = NULL) {
         return $this->offered;
       }
@@ -300,22 +325,37 @@ class CivicrmEntityTest extends TestCase {
       public function __construct(private ?int $serializeType, private int $cardinality, private array $settings) {
       }
 
+      /**
+       * Reports the field as a base field.
+       */
       public function isBaseField(): bool {
         return TRUE;
       }
 
+      /**
+       * Reports the field type.
+       */
       public function getType(): string {
         return 'string_long';
       }
 
+      /**
+       * Names the main property.
+       */
       public function getMainPropertyName(): string {
         return 'value';
       }
 
+      /**
+       * Returns the cardinality the test asked for.
+       */
       public function getCardinality(): int {
         return $this->cardinality;
       }
 
+      /**
+       * Returns the serialization type or another test-supplied setting.
+       */
       public function getSetting(string $name): mixed {
         return $name === 'civicrm_entity_serialize' ? $this->serializeType : $this->settings[$name] ?? NULL;
       }
@@ -326,6 +366,9 @@ class CivicrmEntityTest extends TestCase {
       public function __construct(private object $storage) {
       }
 
+      /**
+       * Returns the storage definition double.
+       */
       public function getFieldStorageDefinition(): object {
         return $this->storage;
       }
@@ -336,6 +379,9 @@ class CivicrmEntityTest extends TestCase {
       public function __construct(private object $definition, private array $values) {
       }
 
+      /**
+       * Drops the items holding NULL or an empty string.
+       */
       public function filterEmptyItems(): void {
         $this->values = array_values(array_filter(
           $this->values,
@@ -343,6 +389,9 @@ class CivicrmEntityTest extends TestCase {
         ));
       }
 
+      /**
+       * Whether no item holds a value.
+       */
       public function isEmpty(): bool {
         return $this->values === [] || !array_filter(
           $this->values,
@@ -350,14 +399,23 @@ class CivicrmEntityTest extends TestCase {
         );
       }
 
+      /**
+       * Returns the raw item values.
+       */
       public function getValue(): array {
         return $this->values;
       }
 
+      /**
+       * Returns the field definition double.
+       */
       public function getFieldDefinition(): object {
         return $this->definition;
       }
 
+      /**
+       * Yields one item double per value.
+       */
       public function getIterator(): \Traversable {
         foreach ($this->values as $itemValue) {
           yield new class($itemValue['value']) {
@@ -365,16 +423,25 @@ class CivicrmEntityTest extends TestCase {
             public function __construct(private mixed $value) {
             }
 
+            /**
+             * Whether the item holds NULL or an empty string.
+             */
             public function isEmpty(): bool {
               return $this->value === NULL || $this->value === '';
             }
 
+            /**
+             * Returns a double for the named property.
+             */
             public function get(string $property): object {
               return new class($this->value) {
 
                 public function __construct(private mixed $value) {
                 }
 
+                /**
+                 * Returns the property value.
+                 */
                 public function getValue(): mixed {
                   return $this->value;
                 }
@@ -394,14 +461,23 @@ class CivicrmEntityTest extends TestCase {
       public function __construct(private array $testFields) {
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function getFields($include_computed = TRUE) {
         return $this->testFields;
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function hasField($field_name) {
         return isset($this->testFields[$field_name]);
       }
 
+      /**
+       * {@inheritdoc}
+       */
       public function get($field_name) {
         return $this->testFields[$field_name];
       }

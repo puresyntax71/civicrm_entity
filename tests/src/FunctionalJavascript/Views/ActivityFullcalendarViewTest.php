@@ -13,8 +13,9 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 /**
  * Test of Full Calendar Activity Views.
  *
- * fullcalendar_view is an optional test-only dependency. PHPUnit 12 no longer
- * reads `@requires module`, so availability is checked in setUp() instead.
+ * The fullcalendar_view module is an optional test-only dependency. PHPUnit 12
+ * no longer reads `@requires module`, so availability is checked in setUp()
+ * instead.
  */
 #[Group('civicrm_entity')]
 #[RunTestsInSeparateProcesses]

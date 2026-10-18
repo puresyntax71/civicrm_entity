@@ -104,8 +104,8 @@ $extensionOn = static fn(string $key): bool => \CRM_Extension_System::singleton(
 
 if ($extensionOn('civigrant')) {
   // -- Grant types -----------------------------------------------------------
-  // The civigrant extension ships the grant_type option group with no values, so
-  // a live Grant could never be created on this site. Punch list A4.
+  // The civigrant extension ships the grant_type option group with no values,
+  // so a live Grant could never be created on this site. Punch list A4.
   echo "\ngrant_type options\n";
   $grantTypes = $options('grant_type');
   if (!$grantTypes) {

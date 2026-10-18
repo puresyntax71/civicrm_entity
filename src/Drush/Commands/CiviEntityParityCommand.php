@@ -187,7 +187,21 @@ final class CiviEntityParityCommand extends Command {
     }
     $seen = [];
     foreach ($coverage['unsupported'] as $entry) {
-      if (!is_array($entry) || array_diff(array_keys($entry), ['pass', 'entity_type', 'mode', 'stage']) || !isset($entry['pass'], $entry['entity_type'], $entry['mode']) || !in_array($entry['pass'], ['read', 'write'], TRUE) || !is_string($entry['entity_type']) || !in_array($entry['entity_type'], $coverage[$entry['pass']]['entities'], TRUE) || !is_string($entry['mode']) || !in_array($entry['mode'], $coverage['modes'], TRUE) || (isset($entry['stage']) && (!is_string($entry['stage']) || $entry['pass'] !== 'write' || !in_array($entry['stage'], ['create', 'update', 'delete'], TRUE))) || ($entry['pass'] === 'write' && !isset($entry['stage']))) {
+      if (!is_array($entry)
+        || array_diff(array_keys($entry), ['pass', 'entity_type', 'mode', 'stage'])
+        || !isset($entry['pass'], $entry['entity_type'], $entry['mode'])
+        || !in_array($entry['pass'], ['read', 'write'], TRUE)
+        || !is_string($entry['entity_type'])
+        || !in_array($entry['entity_type'], $coverage[$entry['pass']]['entities'], TRUE)
+        || !is_string($entry['mode'])
+        || !in_array($entry['mode'], $coverage['modes'], TRUE)
+        || (isset($entry['stage']) && (
+          !is_string($entry['stage'])
+          || $entry['pass'] !== 'write'
+          || !in_array($entry['stage'], ['create', 'update', 'delete'], TRUE)
+        ))
+        || ($entry['pass'] === 'write' && !isset($entry['stage']))
+      ) {
         return 'coverage contract unsupported entries must name a covered pass, entity type, mode, and write stage where applicable.';
       }
       $key = implode(':', [$entry['pass'], $entry['entity_type'], $entry['mode'], $entry['stage'] ?? '']);
@@ -250,7 +264,12 @@ final class CiviEntityParityCommand extends Command {
         }
       }
     }
-    $expectedUnsupported = array_map(static fn (array $entry): string => implode(':', [$entry['pass'], $entry['entity_type'], $entry['mode'], $entry['stage'] ?? '']), $coverage['unsupported']);
+    $expectedUnsupported = array_map(static fn (array $entry): string => implode(':', [
+      $entry['pass'],
+      $entry['entity_type'],
+      $entry['mode'],
+      $entry['stage'] ?? '',
+    ]), $coverage['unsupported']);
     sort($actualUnsupported);
     sort($expectedUnsupported);
     if ($actualUnsupported !== $expectedUnsupported) {

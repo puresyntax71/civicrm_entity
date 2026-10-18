@@ -5,7 +5,8 @@
  * Compares two checkpoint JSON files written by checkpoint.php.
  *
  * Usage (plain PHP, no Drupal bootstrap):
- *   php compare.php <a.json> <b.json> [--allow=<allow.json>] [--no-fail] [--format=text|json]
+ *   php compare.php <a.json> <b.json> [--allow=<allow.json>] [--no-fail]
+ *     [--format=text|json]
  *
  * Every difference is classified:
  *   regression  something that worked in A and does not in B: a new exception,
@@ -24,9 +25,14 @@
  *     "form_displays": ["civicrm_activity.meeting.default"],
  *     "view_displays": ["..."],
  *     "fields": ["civicrm_activity.meeting.field_ce_meeting_note"],
- *     "base_field_overrides": ["civicrm_contribution.civicrm_contribution.contribution_source"],
+ *     "base_field_overrides": [
+ *       "civicrm_contribution.civicrm_contribution.contribution_source"
+ *     ],
  *     "views_data": {"civicrm_activity": ["assignee_id", "target_id"]},
- *     "rules": {"reactions": ["ce_contact_linked_user"], "plugins": ["civicrm_entity_user_create"]},
+ *     "rules": {
+ *       "reactions": ["ce_contact_linked_user"],
+ *       "plugins": ["civicrm_entity_user_create"]
+ *     },
  *     "search_api": {"ce_civicrm": ["fields_ok", "item_ids_ok", "server_ok"]},
  *     "vbo": ["civicrm_contact_add_to_group"],
  *     "entity_definitions": ["civicrm_pledge"]
@@ -41,19 +47,54 @@
 
 declare(strict_types=1);
 
+// A standalone CLI script: the class is not autoloaded, so it need not be
+// named after the file.
+// phpcs:disable Drupal.Classes.ClassFileName.NoMatch, Squiz.Classes.ClassFileName.NoMatch
+
+/**
+ * Classifies the differences between two checkpoint reports.
+ */
 final class CheckpointCompare {
 
+  /**
+   * The earlier checkpoint report, A.
+   */
   private array $a;
+
+  /**
+   * The later checkpoint report, B.
+   */
   private array $b;
+
+  /**
+   * The allowlist, shaped like the report.
+   */
   private array $allow;
+
+  /**
+   * The classified differences found so far.
+   */
   private array $rows = [];
 
+  /**
+   * Constructs the comparison.
+   *
+   * @param array $a
+   *   The earlier checkpoint report.
+   * @param array $b
+   *   The later checkpoint report.
+   * @param array $allow
+   *   The allowlist, shaped like the report.
+   */
   public function __construct(array $a, array $b, array $allow) {
     $this->a = $a;
     $this->b = $b;
     $this->allow = $allow;
   }
 
+  /**
+   * Compares every section and returns the classified rows.
+   */
   public function run(): array {
     $this->meta();
     $this->views();
@@ -73,6 +114,9 @@ final class CheckpointCompare {
     return $this->rows;
   }
 
+  /**
+   * Records one difference; an allowlisted regression becomes expected.
+   */
   private function add(string $severity, string $section, string $subject, string $detail, bool $allowed = FALSE): void {
     if ($severity === 'regression' && $allowed) {
       $severity = 'expected';
@@ -80,6 +124,9 @@ final class CheckpointCompare {
     $this->rows[] = ['severity' => $severity, 'section' => $section, 'subject' => $subject, 'detail' => $detail];
   }
 
+  /**
+   * Whether the allowlist covers the given report path.
+   */
   private function allowed(string ...$path): bool {
     $node = $this->allow;
     foreach ($path as $i => $segment) {
@@ -107,6 +154,9 @@ final class CheckpointCompare {
     return FALSE;
   }
 
+  /**
+   * Formats a value for a one-line report, clipped to 160 characters.
+   */
   private static function fmt(mixed $v): string {
     if ($v === NULL) {
       return 'null';
@@ -124,10 +174,22 @@ final class CheckpointCompare {
 
   // --- sections -------------------------------------------------------------
 
+  /**
+   * Compares the version and environment lines.
+   */
   private function meta(): void {
     $a = $this->a['meta'] ?? [];
     $b = $this->b['meta'] ?? [];
-    foreach (['drupal_version', 'php_version', 'civicrm_version', 'civicrm_entity_version', 'line', 'api_backend', 'modules', 'civicrm_components'] as $key) {
+    foreach ([
+      'drupal_version',
+      'php_version',
+      'civicrm_version',
+      'civicrm_entity_version',
+      'line',
+      'api_backend',
+      'modules',
+      'civicrm_components',
+    ] as $key) {
       if (($a[$key] ?? NULL) !== ($b[$key] ?? NULL)) {
         $this->add('info', 'meta', $key, self::fmt($a[$key] ?? NULL) . ' -> ' . self::fmt($b[$key] ?? NULL));
       }
@@ -135,6 +197,9 @@ final class CheckpointCompare {
     $this->add('info', 'meta', 'checkpoints', self::fmt($a['checkpoint'] ?? '?') . ' -> ' . self::fmt($b['checkpoint'] ?? '?'));
   }
 
+  /**
+   * Compares each view display: rows, exceptions and broken handlers.
+   */
   private function views(): void {
     $av = $this->a['views'] ?? [];
     $bv = $this->b['views'] ?? [];
@@ -207,6 +272,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares the form or view displays named by the section.
+   */
   private function displays(string $section): void {
     $a = $this->a[$section] ?? [];
     $b = $this->b[$section] ?? [];
@@ -238,6 +306,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares field definitions, dedicated tables and storage types.
+   */
   private function fields(): void {
     $a = $this->a['fields'] ?? [];
     $b = $this->b['fields'] ?? [];
@@ -264,6 +335,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares the base field overrides.
+   */
   private function baseFieldOverrides(): void {
     $a = $this->a['base_field_overrides'] ?? [];
     $b = $this->b['base_field_overrides'] ?? [];
@@ -288,6 +362,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares the Views data probes for each table.
+   */
   private function viewsData(): void {
     $a = $this->a['views_data'] ?? [];
     $b = $this->b['views_data'] ?? [];
@@ -315,6 +392,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares plugin probes, flagging a plugin that no longer exists.
+   */
   private function plugins(string $section, string $subjectPrefix, array $a, array $b, string $allowKey): void {
     foreach ($b as $id => $r) {
       $p = $a[$id] ?? NULL;
@@ -331,6 +411,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares the Rules module state, reactions and plugins.
+   */
   private function rules(): void {
     $a = $this->a['rules'] ?? [];
     $b = $this->b['rules'] ?? [];
@@ -357,6 +440,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares the Search API module state and indexes.
+   */
   private function searchApi(): void {
     $a = $this->a['search_api'] ?? [];
     $b = $this->b['search_api'] ?? [];
@@ -404,6 +490,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares the Views Bulk Operations module state and actions.
+   */
   private function vbo(): void {
     $a = $this->a['vbo'] ?? [];
     $b = $this->b['vbo'] ?? [];
@@ -421,6 +510,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares the entity definition update status.
+   */
   private function entityDefinitions(): void {
     $a = $this->a['entity_definitions'] ?? [];
     $b = $this->b['entity_definitions'] ?? [];
@@ -453,12 +545,18 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares a keyed section, such as settings or state, value by value.
+   */
   private function keyed(string $section, string $label): void {
     $a = $this->a[$section] ?? [];
     $b = $this->b[$section] ?? [];
     $this->diffRecursive($label, is_array($a) ? $a : [], is_array($b) ? $b : [], '');
   }
 
+  /**
+   * Reports every key added, removed or changed below a prefix.
+   */
   private function diffRecursive(string $section, array $a, array $b, string $prefix): void {
     foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $key) {
       $path = $prefix === '' ? (string) $key : "$prefix.$key";
@@ -479,6 +577,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Compares the status report requirement entries.
+   */
   private function requirements(): void {
     $a = $this->a['requirements']['entries'] ?? [];
     $b = $this->b['requirements']['entries'] ?? [];
@@ -499,6 +600,9 @@ final class CheckpointCompare {
     }
   }
 
+  /**
+   * Reports the errors and warnings logged since the A checkpoint.
+   */
   private function watchdog(): void {
     $b = $this->b['watchdog'] ?? [];
     if (!empty($b['enabled'])) {
@@ -518,7 +622,6 @@ final class CheckpointCompare {
 }
 
 // --- CLI ---------------------------------------------------------------------
-
 $args = array_slice($argv, 1);
 $files = [];
 $allowFile = NULL;
@@ -578,7 +681,8 @@ else {
   printf("compare  %s  ->  %s\n", basename($files[0]), basename($files[1]));
   printf("         A: %s | B: %s\n\n", ($a['meta']['checkpoint'] ?? '?') . ' (' . ($a['meta']['civicrm_entity_version'] ?? '?') . ', api_backend=' . ($a['meta']['api_backend'] ?? 'null') . ')', ($b['meta']['checkpoint'] ?? '?') . ' (' . ($b['meta']['civicrm_entity_version'] ?? '?') . ', api_backend=' . ($b['meta']['api_backend'] ?? 'null') . ')');
   $order = ['regression' => 0, 'expected' => 1, 'change' => 2, 'info' => 3];
-  usort($rows, static fn(array $x, array $y): int => [$order[$x['severity']], $x['section'], $x['subject']] <=> [$order[$y['severity']], $y['section'], $y['subject']]);
+  $sortKey = static fn(array $row): array => [$order[$row['severity']], $row['section'], $row['subject']];
+  usort($rows, static fn(array $x, array $y): int => $sortKey($x) <=> $sortKey($y));
   $lastSeverity = NULL;
   foreach ($rows as $row) {
     if ($row['severity'] !== $lastSeverity) {

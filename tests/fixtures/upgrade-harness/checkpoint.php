@@ -9,8 +9,8 @@
  * Views, entity displays, fields, base field overrides, Rules reactions, Search
  * API indexes, VBO actions, status report entries and recent watchdog rows.
  *
- * It runs unchanged on both sites. Nothing outside core is imported; every
- * contributed integration is reached through a feature test
+ * It runs unchanged on both sites. Nothing outside core is used unguarded:
+ * every contributed integration is reached through a feature test
  * (\Drupal::hasService(), moduleHandler()->moduleExists(), class_exists()), and
  * no class from Drupal\civicrm_entity\Api is referenced, because that namespace
  * exists only on 5.0.x.
@@ -31,7 +31,15 @@
  * @see README.md
  */
 
+use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Core\Database\Database;
+use Drupal\Core\Database\Query\SelectInterface;
+use Drupal\Core\Form\FormState;
+use Drupal\views\Views;
+
+// A drush php:script: the class is not autoloaded, so it need not be named
+// after the file.
+// phpcs:disable Drupal.Classes.ClassFileName.NoMatch, Squiz.Classes.ClassFileName.NoMatch
 
 /**
  * Collects one checkpoint.
@@ -240,7 +248,7 @@ final class CivicrmEntityUpgradeCheckpoint {
     foreach ($argv as $arg) {
       if (strpos($arg, '--') === 0) {
         $pair = explode('=', substr($arg, 2), 2);
-        $this->options[$pair[0]] = isset($pair[1]) ? $pair[1] : TRUE;
+        $this->options[$pair[0]] = $pair[1] ?? TRUE;
       }
       else {
         $positional[] = $arg;
@@ -254,7 +262,7 @@ final class CivicrmEntityUpgradeCheckpoint {
 
     $only = $this->option('only', '');
     $this->sections = $only === '' ? self::SECTIONS : array_values(array_intersect(self::SECTIONS, array_map('trim', explode(',', $only))));
-    // meta is never optional: without it a report cannot be interpreted.
+    // Meta is never optional: without it a report cannot be interpreted.
     if (!in_array('meta', $this->sections, TRUE)) {
       array_unshift($this->sections, 'meta');
     }
@@ -327,7 +335,7 @@ final class CivicrmEntityUpgradeCheckpoint {
     // _build('filter') applies every exposed filter with its stored default
     // instead of skipping it. Each unit starts with a clean slate, and the
     // messages those forms queued are dropped so they cannot pile up.
-    (new \Drupal\Core\Form\FormState())->clearErrors();
+    (new FormState())->clearErrors();
     \Drupal::messenger()->deleteAll();
     set_error_handler(function ($errno, $errstr, $errfile = '', $errline = 0) {
       if ($errno === E_DEPRECATED || $errno === E_USER_DEPRECATED) {
@@ -450,7 +458,7 @@ final class CivicrmEntityUpgradeCheckpoint {
   /**
    * Renders a render array without leaking cache metadata into the caller.
    *
-   * renderInIsolation() is the Drupal 10.3+ name; renderPlain() is kept as the
+   * The Drupal 10.3+ name is renderInIsolation(); renderPlain() is kept as the
    * fallback so the script also runs on older sites.
    *
    * @param array $build
@@ -602,12 +610,12 @@ final class CivicrmEntityUpgradeCheckpoint {
     $version = NULL;
     try {
       $info = $module_list->getExtensionInfo('civicrm_entity');
-      $version = isset($info['version']) ? $info['version'] : NULL;
+      $version = $info['version'] ?? NULL;
     }
     catch (\Throwable $e) {
       $meta['civicrm_entity_version_error'] = $this->formatException($e);
     }
-    $meta['civicrm_entity_version'] = $version === NULL ? 'dev' : $version;
+    $meta['civicrm_entity_version'] = $version ?? 'dev';
 
     // The 5.0.x branch is the one that introduced src/Api. That directory is
     // the only version marker that works on a dev checkout, where the .info.yml
@@ -671,10 +679,10 @@ final class CivicrmEntityUpgradeCheckpoint {
       $this->name,
       $meta['drupal_version'],
       $meta['php_version'],
-      $meta['civicrm_version'] === NULL ? 'n/a' : $meta['civicrm_version'],
+      $meta['civicrm_version'] ?? 'n/a',
       $meta['civicrm_entity_version'],
       $meta['line'],
-      $meta['api_backend'] === NULL ? 'null' : $meta['api_backend'],
+      $meta['api_backend'] ?? 'null',
       $meta['max_wid']
     ));
   }
@@ -928,8 +936,8 @@ final class CivicrmEntityUpgradeCheckpoint {
           }
           $entry[$probe] = [
             'handlers' => $handlers,
-            'filter_plugin' => isset($data[$probe]['filter']['id']) ? $data[$probe]['filter']['id'] : NULL,
-            'field_plugin' => isset($data[$probe]['field']['id']) ? $data[$probe]['field']['id'] : NULL,
+            'filter_plugin' => $data[$probe]['filter']['id'] ?? NULL,
+            'field_plugin' => $data[$probe]['field']['id'] ?? NULL,
           ];
         }
       }
@@ -1002,8 +1010,8 @@ final class CivicrmEntityUpgradeCheckpoint {
           '[views] %s:%s rows=%s total=%s broken=%d warn=%d dep=%d%s',
           $view_id,
           $display_id,
-          $d['row_count'] === NULL ? 'n/a' : $d['row_count'],
-          $d['total_rows'] === NULL ? 'n/a' : $d['total_rows'],
+          $d['row_count'] ?? 'n/a',
+          $d['total_rows'] ?? 'n/a',
           count($d['broken_handlers']),
           count($d['warnings']),
           $d['deprecations'],
@@ -1056,7 +1064,7 @@ final class CivicrmEntityUpgradeCheckpoint {
     // starts with an empty query bag.
     $request_stack->push($request_stack->getCurrentRequest()->duplicate([]));
     try {
-      $view = \Drupal\views\Views::getView($view_id);
+      $view = Views::getView($view_id);
       if (!$view) {
         $record['exception'] = 'Views::getView() returned NULL';
       }
@@ -1075,7 +1083,7 @@ final class CivicrmEntityUpgradeCheckpoint {
 
         if ($display_id === 'default' && isset($view->build_info['query'])) {
           $query = $view->build_info['query'];
-          if ($query instanceof \Drupal\Core\Database\Query\SelectInterface) {
+          if ($query instanceof SelectInterface) {
             $record['query'] = $this->clip((string) $query, 4000);
           }
         }
@@ -1260,7 +1268,7 @@ final class CivicrmEntityUpgradeCheckpoint {
         $out[$key] = ['_error' => 'unparsable config name'];
         continue;
       }
-      list($target, $bundle, $mode) = $parts;
+      [$target, $bundle, $mode] = $parts;
       $record = [
         'target_type' => $target,
         'bundle' => $bundle,
@@ -1341,7 +1349,7 @@ final class CivicrmEntityUpgradeCheckpoint {
     }
     $transliteration = \Drupal::service('transliteration');
     foreach ($options as $value => $label) {
-      $machine = \Drupal\civicrm_entity\SupportedEntities::optionToMachineName($label, $transliteration);
+      $machine = SupportedEntities::optionToMachineName($label, $transliteration);
       if ($machine === $bundle) {
         return $value;
       }
@@ -1363,7 +1371,7 @@ final class CivicrmEntityUpgradeCheckpoint {
         $out[$key] = ['_error' => 'unparsable config name'];
         continue;
       }
-      list($target, $bundle, $mode) = $parts;
+      [$target, $bundle, $mode] = $parts;
       $record = [
         'target_type' => $target,
         'bundle' => $bundle,
@@ -1460,7 +1468,7 @@ final class CivicrmEntityUpgradeCheckpoint {
         $out[$key] = ['_error' => 'unparsable config name'];
         continue;
       }
-      list($target, $bundle, $field_name) = $parts;
+      [$target, $bundle, $field_name] = $parts;
       $record = [
         'target_type' => $target,
         'bundle' => $bundle,
@@ -1493,7 +1501,7 @@ final class CivicrmEntityUpgradeCheckpoint {
         $key,
         var_export($record['definition_visible'], TRUE),
         var_export($record['dedicated_table_exists'], TRUE),
-        $record['storage_type'] === NULL ? 'n/a' : $record['storage_type']
+        $record['storage_type'] ?? 'n/a'
       ));
     }
     $this->report['fields'] = $out;
@@ -1513,7 +1521,7 @@ final class CivicrmEntityUpgradeCheckpoint {
         $out[$key] = ['_error' => 'unparsable config name'];
         continue;
       }
-      list($target, $bundle, $field_name) = $parts;
+      [$target, $bundle, $field_name] = $parts;
       $record = [
         'target_type' => $target,
         'bundle' => $bundle,
@@ -1542,7 +1550,7 @@ final class CivicrmEntityUpgradeCheckpoint {
         '[base_field_overrides] %s: base_field_exists=%s label=%s',
         $key,
         var_export($record['base_field_exists'], TRUE),
-        $record['label'] === NULL ? 'n/a' : $record['label']
+        $record['label'] ?? 'n/a'
       ));
     }
     $this->report['base_field_overrides'] = $out;
@@ -1577,7 +1585,7 @@ final class CivicrmEntityUpgradeCheckpoint {
         $definition = $manager->getDefinition($plugin_id);
         $provider = NULL;
         if (is_array($definition)) {
-          $provider = isset($definition['provider']) ? $definition['provider'] : NULL;
+          $provider = $definition['provider'] ?? NULL;
         }
         elseif (is_object($definition) && method_exists($definition, 'getProvider')) {
           $provider = $definition->getProvider();
@@ -1588,7 +1596,7 @@ final class CivicrmEntityUpgradeCheckpoint {
         return ['exists' => FALSE, 'provider' => NULL, 'manager' => $service_id, 'error' => $this->formatException($e)];
       }
     }
-    return isset($miss) ? $miss : ['exists' => FALSE, 'provider' => NULL, 'manager' => NULL];
+    return $miss ?? ['exists' => FALSE, 'provider' => NULL, 'manager' => NULL];
   }
 
   /**
@@ -1651,9 +1659,12 @@ final class CivicrmEntityUpgradeCheckpoint {
       try {
         $raw = \Drupal::config($name)->getRawData();
         $found = ['conditions' => [], 'actions' => []];
-        $this->harvestRulesPlugins(isset($raw['expression']) ? $raw['expression'] : [], $found);
+        $this->harvestRulesPlugins($raw['expression'] ?? [], $found);
         foreach (array_keys($found['conditions']) as $plugin_id) {
-          $record['conditions'][$plugin_id] = $this->probePlugin(['plugin.manager.rules_condition', 'plugin.manager.condition'], $plugin_id);
+          $record['conditions'][$plugin_id] = $this->probePlugin([
+            'plugin.manager.rules_condition',
+            'plugin.manager.condition',
+          ], $plugin_id);
         }
         foreach (array_keys($found['actions']) as $plugin_id) {
           $record['actions'][$plugin_id] = $this->probePlugin(['plugin.manager.rules_action', 'plugin.manager.action'], $plugin_id);
@@ -1883,9 +1894,9 @@ final class CivicrmEntityUpgradeCheckpoint {
         continue;
       }
       $out['entries'][$key] = [
-        'title' => $this->toPlainText(isset($requirement['title']) ? $requirement['title'] : NULL, 200),
-        'value' => $this->toPlainText(isset($requirement['value']) ? $requirement['value'] : NULL, 400),
-        'description' => $this->toPlainText(isset($requirement['description']) ? $requirement['description'] : NULL, 1200),
+        'title' => $this->toPlainText($requirement['title'] ?? NULL, 200),
+        'value' => $this->toPlainText($requirement['value'] ?? NULL, 400),
+        'description' => $this->toPlainText($requirement['description'] ?? NULL, 1200),
         'severity' => isset($requirement['severity']) ? (int) $requirement['severity'] : NULL,
       ];
     }
@@ -1992,9 +2003,9 @@ final class CivicrmEntityUpgradeCheckpoint {
     }
     if ($fatal !== NULL) {
       $this->report['meta']['fatal_error'] = [
-        'type' => isset($fatal['type']) ? $fatal['type'] : NULL,
-        'message' => $this->clip(isset($fatal['message']) ? $fatal['message'] : '', 1000),
-        'at' => $this->relativePath(isset($fatal['file']) ? $fatal['file'] : '') . ':' . (isset($fatal['line']) ? $fatal['line'] : 0),
+        'type' => $fatal['type'] ?? NULL,
+        'message' => $this->clip($fatal['message'] ?? '', 1000),
+        'at' => $this->relativePath($fatal['file'] ?? '') . ':' . ($fatal['line'] ?? 0),
       ];
     }
     $finished = time();

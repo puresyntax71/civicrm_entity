@@ -183,9 +183,13 @@ class CiviEntityConfigRewriterTest extends TestCase {
     $view = $this->configEntity('views.view.activities', [
       'base_table' => 'civicrm_activity',
       'display' => [
-        'default' => ['display_options' => ['sorts' => [
-          'target_id' => ['table' => 'civicrm_activity', 'field' => 'target_id'],
-        ]]],
+        'default' => [
+          'display_options' => [
+            'sorts' => [
+              'target_id' => ['table' => 'civicrm_activity', 'field' => 'target_id'],
+            ],
+          ],
+        ],
       ],
     ]);
     $api3 = $this->createStub(Api3EntityClient::class);
@@ -281,13 +285,17 @@ class CiviEntityConfigRewriterTest extends TestCase {
     $view = $this->configEntity('views.view.contacts', [
       'base_table' => 'civicrm_contact',
       'display' => [
-        'default' => ['display_options' => ['fields' => [
-          'name__value' => [
-            'table' => 'civicrm_contact',
-            'field' => 'name__value',
-            'entity_field' => 'name',
+        'default' => [
+          'display_options' => [
+            'fields' => [
+              'name__value' => [
+                'table' => 'civicrm_contact',
+                'field' => 'name__value',
+                'entity_field' => 'name',
+              ],
+            ],
           ],
-        ]]],
+        ],
       ],
     ]);
     $rewriter = $this->rewriter($this->entityTypeManager(['view' => [$view]]));
@@ -379,15 +387,27 @@ class CiviEntityConfigRewriterTest extends TestCase {
   public function testFailedSaveDoesNotAbandonTheRest(): void {
     $broken = $this->configEntity('views.view.broken', [
       'base_table' => 'civicrm_activity',
-      'display' => ['default' => ['display_options' => ['filters' => [
-        'assignee_id' => ['table' => 'civicrm_activity', 'field' => 'assignee_id'],
-      ]]]],
+      'display' => [
+        'default' => [
+          'display_options' => [
+            'filters' => [
+              'assignee_id' => ['table' => 'civicrm_activity', 'field' => 'assignee_id'],
+            ],
+          ],
+        ],
+      ],
     ], new \RuntimeException("Could not retrieve data definition for field 'Contribution Source'"));
     $healthy = $this->configEntity('views.view.healthy', [
       'base_table' => 'civicrm_activity',
-      'display' => ['default' => ['display_options' => ['filters' => [
-        'target_id' => ['table' => 'civicrm_activity', 'field' => 'target_id'],
-      ]]]],
+      'display' => [
+        'default' => [
+          'display_options' => [
+            'filters' => [
+              'target_id' => ['table' => 'civicrm_activity', 'field' => 'target_id'],
+            ],
+          ],
+        ],
+      ],
     ]);
     $rewriter = $this->rewriter($this->entityTypeManager(['view' => [$broken, $healthy]]));
 
@@ -625,9 +645,26 @@ class CiviEntityConfigRewriterTest extends TestCase {
    * @covers ::apply
    */
   public function testWriteThenThrowRestoresActiveIndexDisplayAndViewConfiguration(): void {
-    $indexValues = ['datasource_settings' => ['entity:civicrm_contribution' => []], 'field_settings' => ['source' => ['datasource_id' => 'entity:civicrm_contribution', 'property_path' => 'contribution_source']]];
-    $displayValues = ['targetEntityType' => 'civicrm_contribution', 'content' => ['contribution_source' => ['weight' => 1]]];
-    $viewValues = ['base_table' => 'civicrm_contribution', 'display' => ['default' => ['display_options' => ['fields' => ['contribution_source' => ['table' => 'civicrm_contribution', 'field' => 'contribution_source']]]]]];
+    $indexValues = [
+      'datasource_settings' => ['entity:civicrm_contribution' => []],
+      'field_settings' => [
+        'source' => ['datasource_id' => 'entity:civicrm_contribution', 'property_path' => 'contribution_source'],
+      ],
+    ];
+    $displayValues = [
+      'targetEntityType' => 'civicrm_contribution',
+      'content' => ['contribution_source' => ['weight' => 1]],
+    ];
+    $viewValues = [
+      'base_table' => 'civicrm_contribution',
+      'display' => [
+        'default' => [
+          'display_options' => [
+            'fields' => ['contribution_source' => ['table' => 'civicrm_contribution', 'field' => 'contribution_source']],
+          ],
+        ],
+      ],
+    ];
     $active = [
       'search_api.index.contributions' => $indexValues,
       'core.entity_view_display.civicrm_contribution.default' => $displayValues,
@@ -663,7 +700,12 @@ class CiviEntityConfigRewriterTest extends TestCase {
   public function testWriteThenThrowRemovesNewOverrideFromActiveConfiguration(): void {
     $sourceName = 'core.base_field_override.civicrm_contribution.default.contribution_source';
     $destinationName = 'core.base_field_override.civicrm_contribution.default.source';
-    $sourceValues = ['id' => 'civicrm_contribution.default.contribution_source', 'field_name' => 'contribution_source', 'targetEntityType' => 'civicrm_contribution', 'bundle' => 'default'];
+    $sourceValues = [
+      'id' => 'civicrm_contribution.default.contribution_source',
+      'field_name' => 'contribution_source',
+      'targetEntityType' => 'civicrm_contribution',
+      'bundle' => 'default',
+    ];
     $active = [$sourceName => $sourceValues];
     $source = $this->configEntity($sourceName, $sourceValues);
     $destination = $this->createMock(ConfigEntityInterface::class);
@@ -676,7 +718,9 @@ class CiviEntityConfigRewriterTest extends TestCase {
     $storage->method('loadMultiple')->willReturn([$source]);
     $storage->method('create')->willReturn($destination);
     $manager = $this->createStub(EntityTypeManagerInterface::class);
-    $manager->method('hasDefinition')->willReturnCallback(static fn(string $type): bool => in_array($type, ['base_field_override', 'civicrm_contribution'], TRUE));
+    $manager->method('hasDefinition')->willReturnCallback(
+      static fn(string $type): bool => in_array($type, ['base_field_override', 'civicrm_contribution'], TRUE),
+    );
     $manager->method('getStorage')->willReturn($storage);
     $rewriter = $this->rewriter($manager, NULL, NULL, $this->activeConfigFactory($active));
 

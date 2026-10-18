@@ -25,7 +25,11 @@ use PHPUnit\Framework\TestCase;
 #[AllowMockObjectsWithoutExpectations]
 final class CiviEntityTypeInstallerTest extends TestCase {
 
-  /** @covers ::installMissing */
+  /**
+   * Each missing CiviCRM entity type is installed once; others are skipped.
+   *
+   * @covers ::installMissing
+   */
   public function testInstallsMissingCiviEntityTypesOnce(): void {
     $contact = $this->entityType('civicrm_entity');
     $activity = $this->entityType('civicrm_entity');
@@ -48,7 +52,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     $this->assertSame([$activity, $contact], $installations);
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A failed entity type is rolled back and installs on the next attempt.
+   *
+   * @covers ::installMissing
+   */
   public function testFailedEntityTypeRemainsRetryable(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -69,7 +77,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     $this->assertSame(['installed' => ['civicrm_contact'], 'failed' => []], $installer->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * One failing entity type does not stop the others from installing.
+   *
+   * @covers ::installMissing
+   */
   public function testFailureDoesNotAbortLaterEntityTypes(): void {
     $contact = $this->entityType('civicrm_entity');
     $event = $this->entityType('civicrm_entity');
@@ -91,7 +103,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     ]), $updateManager, $repository)->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A marker lookup failure during rollback is added to the install error.
+   *
+   * @covers ::installMissing
+   */
   public function testRollbackLookupFailureDoesNotMaskInstallFailure(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -112,7 +128,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A repository delete failure during rollback is added to the install error.
+   *
+   * @covers ::installMissing
+   */
   public function testRollbackDeleteFailureDoesNotMaskInstallFailure(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -127,7 +147,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     ], $this->installer($this->entityTypeManager(['civicrm_contact' => $contact]), $updateManager, $repository)->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A definition another process already persisted is not installed again.
+   *
+   * @covers ::installMissing
+   */
   public function testPersistentWinnerSkipsStaleRepositoryView(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -144,7 +168,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A leftover attempt marker does not remove a complete installed definition.
+   *
+   * @covers ::installMissing
+   */
   public function testStaleMarkerDoesNotDeleteCompleteInstalledDefinition(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -167,7 +195,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A retry removes a marked partial definition and installs it again.
+   *
+   * @covers ::installMissing
+   */
   public function testRetryRemovesMarkedPartialDefinitionBeforeInstalledShortcut(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -207,7 +239,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * An attempt whose lock expired leaves the replacing attempt's work alone.
+   *
+   * @covers ::installMissing
+   */
   public function testExpiredLockCannotRollBackWinnerReplacement(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -231,7 +267,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * Losing the lock before the marker is written leaves the winner alone.
+   *
+   * @covers ::installMissing
+   */
   public function testLostRenewalBeforeMarkerWriteDoesNotOverwriteWinner(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -255,7 +295,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * Losing the lock before rollback keeps the winner's definition.
+   *
+   * @covers ::installMissing
+   */
   public function testLostRenewalBeforeRollbackDoesNotDeleteWinnerDefinition(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -277,7 +321,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * Losing the lock before marker cleanup is reported as a failure.
+   *
+   * @covers ::installMissing
+   */
   public function testLostRenewalBeforeCleanupDoesNotClaimSuccessfulInstall(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -296,7 +344,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A marker lookup failure during cleanup is reported as a failure.
+   *
+   * @covers ::installMissing
+   */
   public function testMarkerCleanupExceptionDoesNotClaimSuccessfulInstall(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -312,7 +364,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A marker delete failure during cleanup is reported as a failure.
+   *
+   * @covers ::installMissing
+   */
   public function testMarkerCleanupDeleteExceptionDoesNotClaimSuccessfulInstall(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -334,7 +390,11 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A lock held by another process leaves the definitions untouched.
+   *
+   * @covers ::installMissing
+   */
   public function testBusyInstallationLockDoesNotChangeDefinitions(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -346,12 +406,19 @@ final class CiviEntityTypeInstallerTest extends TestCase {
       ->with('civicrm_entity.entity_type_install.civicrm_contact', 3600.0)->willReturn(FALSE);
     $lock->expects($this->never())->method('release');
 
-    $this->assertSame(['installed' => [], 'failed' => ['civicrm_contact' => 'Another process is installing this entity type.']], $this->installer(
+    $this->assertSame([
+      'installed' => [],
+      'failed' => ['civicrm_contact' => 'Another process is installing this entity type.'],
+    ], $this->installer(
       $this->entityTypeManager(['civicrm_contact' => $contact]), $updateManager, $repository, $lock,
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
+  /**
+   * A lock release failure after an install is reported as a failure.
+   *
+   * @covers ::installMissing
+   */
   public function testLockReleaseFailureDoesNotClaimCleanSuccess(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
@@ -359,13 +426,20 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     $lock = $this->lock();
     $lock->expects($this->once())->method('release')->willThrowException(new \RuntimeException('Lock release failed.'));
 
-    $this->assertSame(['installed' => [], 'failed' => ['civicrm_contact' => 'Installed entity type, but failed to release installation lock: Lock release failed.']], $this->installer(
+    $this->assertSame([
+      'installed' => [],
+      'failed' => ['civicrm_contact' => 'Installed entity type, but failed to release installation lock: Lock release failed.'],
+    ], $this->installer(
       $this->entityTypeManager(['civicrm_contact' => $contact]), $updateManager, NULL, $lock,
     )->installMissing());
   }
 
-  /** @covers ::installMissing */
-  public function testReleaseFailureAfterPreexistingDefinitionIsAFailure(): void {
+  /**
+   * A lock release failure is reported even when nothing was installed.
+   *
+   * @covers ::installMissing
+   */
+  public function testReleaseFailureAfterPreexistingDefinitionFails(): void {
     $contact = $this->entityType('civicrm_entity');
     $updateManager = $this->createMock(EntityDefinitionUpdateManagerInterface::class);
     $updateManager->expects($this->never())->method('installEntityType');
@@ -375,17 +449,26 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     $lock = $this->lock();
     $lock->expects($this->once())->method('release')->willThrowException(new \RuntimeException('Lock release failed.'));
 
-    $this->assertSame(['installed' => [], 'failed' => ['civicrm_contact' => 'Installation lock release failed: Lock release failed.']], $this->installer(
+    $this->assertSame([
+      'installed' => [],
+      'failed' => ['civicrm_contact' => 'Installation lock release failed: Lock release failed.'],
+    ], $this->installer(
       $this->entityTypeManager(['civicrm_contact' => $contact]), $updateManager, NULL, $lock, $this->keyValues($definitions, $markers),
     )->installMissing());
   }
 
+  /**
+   * Creates an entity type double provided by the given module.
+   */
   private function entityType(string $provider): EntityTypeInterface {
     $entityType = $this->createMock(EntityTypeInterface::class);
     $entityType->method('getProvider')->willReturn($provider);
     return $entityType;
   }
 
+  /**
+   * Creates an entity type manager double that serves the given definitions.
+   */
   private function entityTypeManager(array $definitions, int $calls = 1): EntityTypeManagerInterface {
     $entityTypeManager = $this->createMock(EntityTypeManagerInterface::class);
     $entityTypeManager->expects($this->exactly($calls))->method('clearCachedDefinitions');
@@ -393,16 +476,25 @@ final class CiviEntityTypeInstallerTest extends TestCase {
     return $entityTypeManager;
   }
 
+  /**
+   * Builds the installer, filling in any collaborator a test leaves out.
+   */
   private function installer(EntityTypeManagerInterface $entityTypeManager, EntityDefinitionUpdateManagerInterface $updateManager, ?EntityLastInstalledSchemaRepositoryInterface $repository = NULL, ?LockBackendInterface $lock = NULL, ?KeyValueFactoryInterface $keyValues = NULL): CiviEntityTypeInstaller {
     return new CiviEntityTypeInstaller($entityTypeManager, $updateManager, $repository ?? $this->createMock(EntityLastInstalledSchemaRepositoryInterface::class), $lock ?? $this->lock(), $keyValues ?? $this->keyValues());
   }
 
+  /**
+   * Creates a lock backend double that always acquires.
+   */
   private function lock(): LockBackendInterface {
     $lock = $this->createMock(LockBackendInterface::class);
     $lock->method('acquire')->willReturn(TRUE);
     return $lock;
   }
 
+  /**
+   * Creates a key/value factory serving the definition and marker stores.
+   */
   private function keyValues(?KeyValueStoreInterface $definitions = NULL, ?KeyValueStoreInterface $markers = NULL): KeyValueFactoryInterface {
     if ($definitions === NULL) {
       $definitions = $this->createMock(KeyValueStoreInterface::class);

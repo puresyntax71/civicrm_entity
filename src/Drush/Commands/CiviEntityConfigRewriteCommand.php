@@ -204,7 +204,7 @@ final class CiviEntityConfigRewriteCommand extends Command {
         $output->writeln($this->json($from, $to, $rows, $orphans, $errors, 'declined'));
       }
       else {
-      $output->writeln('<comment>Aborted. Nothing was written.</comment>');
+        $output->writeln('<comment>Aborted. Nothing was written.</comment>');
       }
       return Command::SUCCESS;
     }

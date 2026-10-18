@@ -27,8 +27,13 @@
 
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\Core\Field\Entity\BaseFieldOverride;
+use Drupal\Core\Form\FormState;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\layout_builder\Entity\LayoutBuilderEntityViewDisplay;
+use Drupal\layout_builder\Section;
+use Drupal\layout_builder\SectionComponent;
 use Drupal\rules\Context\ContextConfig;
 use Drupal\rules\Entity\ReactionRuleConfig;
 use Drupal\search_api\Entity\Index;
@@ -735,7 +740,8 @@ foreach ($types as $type) {
 
       ce_gen_expand_handlers($executable);
 
-      // The block display ignores the contextual filter instead of defaulting it.
+      // The block display ignores the contextual filter instead of defaulting
+      // it.
       if ($type === 'civicrm_contact') {
         $block = $executable->displayHandlers->get('block_1');
         $block->setOverride('arguments', FALSE);
@@ -749,7 +755,7 @@ foreach ($types as $type) {
       // without a column behind it fails here, is excluded, and the build is
       // retried. A real site would not keep a listing that errors, and the
       // excluded names are themselves a measurement.
-      (new \Drupal\Core\Form\FormState())->clearErrors();
+      (new FormState())->clearErrors();
       $executable->setExposedInput([]);
       $executable->execute('default');
       $executable->destroy();
@@ -812,7 +818,8 @@ foreach ($types as $type) {
           $custom_executable->addHandler('default', 'sort', $table, $column, ['order' => 'ASC']);
         }
         // Every custom column carries a relationship stub; only one that names
-        // a base table (ContactReference, EntityReference) is a real relationship.
+        // a base table (ContactReference, EntityReference) is a real
+        // relationship.
         if (!empty($definition['relationship']['base'])) {
           $custom_executable->addHandler('default', 'relationship', $table, $column, ['required' => FALSE]);
         }
@@ -1062,11 +1069,11 @@ function ce_gen_enable_layout_builder(EntityViewDisplay $display): void {
     'context_mapping' => ['entity' => 'layout_builder.entity'],
   ];
 
-  if ($display instanceof \Drupal\layout_builder\Entity\LayoutBuilderEntityViewDisplay) {
+  if ($display instanceof LayoutBuilderEntityViewDisplay) {
     $display->enableLayoutBuilder();
     $display->setOverridable(FALSE);
-    $section = new \Drupal\layout_builder\Section('layout_onecol', [], [
-      $component_uuid => new \Drupal\layout_builder\SectionComponent($component_uuid, 'content', $component_configuration),
+    $section = new Section('layout_onecol', [], [
+      $component_uuid => new SectionComponent($component_uuid, 'content', $component_configuration),
     ]);
     $display->removeAllSections();
     $display->insertSection(0, $section);
@@ -1112,7 +1119,7 @@ foreach ($overrides as [$type, $field_name, $label]) {
       continue;
     }
     ce_gen_reset('base_field_override', $type . '.' . $type . '.' . $field_name);
-    \Drupal\Core\Field\Entity\BaseFieldOverride::createFromBaseFieldDefinition($base_fields[$field_name], $type)
+    BaseFieldOverride::createFromBaseFieldDefinition($base_fields[$field_name], $type)
       ->setLabel($label)
       ->save();
     ce_report('base_field_override', $name, 'created');
