@@ -15,13 +15,6 @@ use Drupal\Core\Field\FieldStorageDefinitionInterface;
 class CivicrmEntityStorageSchema extends SqlContentEntityStorageSchema {
 
   /**
-   * The storage object for the given entity type.
-   *
-   * @var \Drupal\civicrm_entity\CiviEntityStorage
-   */
-  protected $storage;
-
-  /**
    * {@inheritdoc}
    */
   public function onEntityTypeCreate(EntityTypeInterface $entity_type) {

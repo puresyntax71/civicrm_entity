@@ -8,6 +8,7 @@ use Civi\Api4\CustomField;
 use Civi\Api4\CustomGroup;
 use Drupal\civicrm_entity\Entity\CivicrmCustomRecord;
 use Drupal\civicrm_entity\SupportedEntities;
+use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -52,6 +53,18 @@ final class CustomRecordEntityTypeTest extends CivicrmEntityTestBase {
    * @var array<string, int>
    */
   private array $fieldIds = [];
+
+  /**
+   * {@inheritdoc}
+   */
+  public function alter(ContainerBuilder $container) {
+    parent::alter($container);
+    // CiviCRM 6.20 runs Drupal's outbound path processors for its URLs, also
+    // while it is installed, before this test can create the path_alias table.
+    // On Drupal 11 the alias lookup then fails, and CiviCRM's URL builder
+    // returns an array. This test needs the path field, not aliased URLs.
+    $container->removeDefinition('path_alias.path_processor');
+  }
 
   /**
    * {@inheritdoc}

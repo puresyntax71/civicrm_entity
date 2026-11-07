@@ -1,0 +1,8 @@
+name: CiviCRM Entity Write Back Test
+type: module
+description: 'Changes CiviCRM Entity types in hook_entity_presave and logs the save hooks, to test that writes CiviCRM makes keep what presave changes.'
+package: Testing
+core_version_requirement: ^11.4 || ^12
+dependencies:
+  - civicrm:civicrm
+  - civicrm_entity:civicrm_entity

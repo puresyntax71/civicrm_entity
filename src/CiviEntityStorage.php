@@ -49,13 +49,6 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   protected $configFactory;
 
   /**
-   * The entity field manager.
-   *
-   * @var \Drupal\Core\Entity\EntityFieldManager
-   */
-  protected $entityFieldManager;
-
-  /**
    * The filter format repository.
    *
    * @var \Drupal\filter\FilterFormatRepositoryInterface
@@ -86,14 +79,54 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    * - `creates`: one entry per create Drupal has open, innermost last:
    *   whether its pre hook has been seen, and the IDs of the new entities
    *   whose post hooks are held until the API call returns the ID of Drupal's
-   *   own.
+   *   own, with the tokens of the entities presaved for them.
    *
    * Static, so that a subscriber left on CiviCRM's dispatcher by an earlier
    * container, with that container's storage, still finds them.
    *
-   * @var array<string, array{ids?: array<string, int>, creates?: list<array{pre: bool, held: string[]}>}>
+   * @var array<string, array{ids?: array<string, int>, creates?: list<array{pre: bool, held: string[], tokens: array<string, string>}>}>
    */
   protected static array $drupalWrites = [];
+
+  /**
+   * The param a forwarded pre hook adds to name the entity it presaved.
+   *
+   * CiviCRM passes its params to the pre hook by reference and the same
+   * params to the post hook, so the token finds the presaved entity there,
+   * whatever the record's fields.
+   *
+   * @see self::$civiWrites
+   */
+  public const WRITE_TOKEN = 'civicrm_entity_write_token';
+
+  /**
+   * How many presaved entities a type keeps for post hooks still to come.
+   *
+   * A write that fails after its pre hook never claims its entity. The
+   * oldest are forgotten first.
+   */
+  private const CIVI_WRITES_LIMIT = 100;
+
+  /**
+   * The entities presaved for CiviCRM's own writes, by entity type.
+   *
+   * CiviCRM's pre hook comes before it writes and its post hook after.
+   * Presave runs in the pre hook, on an entity holding the values being
+   * written, and what it changes goes back into CiviCRM's params. The entity
+   * is kept here for the post hook, which saves its Drupal fields and fires
+   * the insert or update hooks on it:
+   * - `tokens`: each kept entity, by the token its pre hook put in the params.
+   * - `ids`: the token kept for an update, by entity ID, for a post hook
+   *   CiviCRM fires without params, as its contact form does.
+   *
+   * Static, as self::$drupalWrites is.
+   *
+   * @var array<string, array{tokens?: array<string, \Drupal\civicrm_entity\Entity\CivicrmEntity>, ids?: array<string, string>}>
+   *
+   * @see self::civiPreSave()
+   * @see self::claimCiviWrite()
+   */
+  protected static array $civiWrites = [];
 
   /**
    * {@inheritdoc}
@@ -187,12 +220,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
     $return = $entity->isNew() ? SAVED_NEW : SAVED_UPDATED;
 
     $params = $entity->civicrmApiNormalize();
-    $non_base_fields = array_filter($entity->getFieldDefinitions(), function (FieldDefinitionInterface $definition) {
-      return !$definition->getFieldStorageDefinition()->isBaseField();
-    });
-    $non_base_fields = array_map(function (FieldDefinitionInterface $definition) {
-      return $definition->getName();
-    }, $non_base_fields);
+    $non_base_fields = $this->nonBaseFieldNames($entity);
 
     $save = fn () => $this->getCiviCrmApi()->save($this->entityType->get('civicrm_entity'), $params);
     $result = $entity->isNew()
@@ -668,6 +696,14 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
           if ($item[$main_property_name] === 'null') {
             $item_values[$delta][$main_property_name] = NULL;
           }
+          // The form CiviCRM gives a date it is about to write, as its pre
+          // hook passes it: YmdHis. Read as a number, it is no timestamp.
+          elseif (is_string($item[$main_property_name]) && preg_match('/^\d{14}$/', $item[$main_property_name])) {
+            $date = \DateTime::createFromFormat('YmdHis', $item[$main_property_name]);
+            $item_values[$delta][$main_property_name] = $date && (int) $item[$main_property_name] !== 0
+              ? $this->civicrmDateToUtc($definition, $date->format('Y-m-d H:i:s'))
+              : NULL;
+          }
           // Handle if the value provided is a timestamp.
           // @note: This only occurred during test migrations.
           elseif (is_numeric($item[$main_property_name])) {
@@ -875,7 +911,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
       $vid = $id;
     }
 
-    $original = !empty($entity->original) ? $entity->original : NULL;
+    $original = $entity->getOriginal();
 
     // Determine which fields should be actually stored.
     $definitions = $this->entityFieldManager->getFieldDefinitions($entity_type, $bundle);
@@ -978,19 +1014,268 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * Allows CiviCRM hook to invoke presave.
    *
+   * Given CiviCRM's params, the write is presaved as Drupal presaves its own:
+   * an update's params are applied to the stored entity first, so presave
+   * sees the values being written; what presave changes is written back into
+   * the params, which CiviCRM reads again after its pre hook; and the entity
+   * is kept for the post hook, which saves its Drupal fields.
+   *
    * @param \Drupal\Core\Entity\EntityInterface $entity
-   *   The entity to save.
+   *   The entity to save: one built from a create's params, or the stored one
+   *   of an update, with its original set.
+   * @param array|null $params
+   *   CiviCRM's params for the write of one record, by reference, or NULL to
+   *   only fire the hooks.
    *
    * @throws \Drupal\Core\Entity\EntityStorageException
    *   If the entity identifier is invalid.
    *
    * @see \Drupal\Core\Entity\ContentEntityStorageBase::doPreSave
+   * @see self::claimCiviWrite()
    */
-  public function civiPreSave(EntityInterface $entity) {
+  public function civiPreSave(EntityInterface $entity, ?array &$params = NULL) {
     if ($this->isDrupalWritingRecord($entity) || $this->isDrupalWriting($entity) || $this->claimDrupalCreate($entity)) {
       return;
     }
+    if ($params === NULL || !$entity instanceof CivicrmEntity) {
+      $this->doPreSave($entity);
+      return;
+    }
+    if (!$entity->isNew()) {
+      $this->applyCivicrmParams($entity, $params);
+    }
+    $before = $this->writableValues($entity);
     $this->doPreSave($entity);
+    $this->writeBack($entity, $before, $params);
+    $this->keepCiviWrite($entity, $params);
+  }
+
+  /**
+   * Takes the entity presaved for one of CiviCRM's writes, once it is made.
+   *
+   * A created entity gets its ID. What CiviCRM stored is copied back, as for
+   * Drupal's own save, and the Drupal fields, which CiviCRM knows nothing of,
+   * are saved.
+   *
+   * @param int|string $id
+   *   The ID CiviCRM's post hook names.
+   * @param bool $update
+   *   Whether the write updated an existing entity.
+   * @param mixed $params
+   *   The params CiviCRM's post hook passes, if any.
+   *
+   * @return \Drupal\civicrm_entity\Entity\CivicrmEntity|null
+   *   The entity, ready for the insert or update hooks with its original
+   *   still set, or NULL if none was kept for the write or its record is
+   *   gone.
+   *
+   * @see self::civiPreSave()
+   */
+  public function claimCiviWrite(int|string $id, bool $update, mixed $params = NULL): ?CivicrmEntity {
+    $kept = self::$civiWrites[$this->entityTypeId] ?? [];
+    if (is_array($params)) {
+      // Params without a token belong to a write that kept nothing.
+      $token = is_string($params[self::WRITE_TOKEN] ?? NULL) ? $params[self::WRITE_TOKEN] : NULL;
+    }
+    else {
+      $token = $update ? ($kept['ids'][(string) $id] ?? NULL) : NULL;
+    }
+    $entity = $token === NULL ? NULL : ($kept['tokens'][$token] ?? NULL);
+    // A created entity has no ID yet; an updated one must be this one.
+    if (!$entity || ($update ? $entity->isNew() || (string) $entity->id() !== (string) $id : !$entity->isNew())) {
+      return NULL;
+    }
+    $this->forgetCiviWrite($token);
+    if (!$update) {
+      $entity->{$this->idKey} = (string) $id;
+      // Saved as new, as is Drupal's own create, until the post-save hooks.
+      $entity->enforceIsNew();
+    }
+    if (!$this->refreshFromCivicrm($entity)) {
+      return NULL;
+    }
+    $this->doSaveFieldItems($entity, $this->nonBaseFieldNames($entity));
+    return $entity;
+  }
+
+  /**
+   * Applies the params of CiviCRM's update to the stored entity.
+   *
+   * They are converted as a create's params are, by building an entity from
+   * them, and only the fields they name change. A value that is not a field
+   * value, such as a contact form's email blocks, is left out.
+   */
+  private function applyCivicrmParams(CivicrmEntity $entity, array $params): void {
+    $values = [];
+    $cleared = [];
+    foreach ($entity->getFieldDefinitions() as $name => $definition) {
+      $storage_definition = $definition->getFieldStorageDefinition();
+      if ($name === $this->idKey || $definition->isComputed() || !$storage_definition->isBaseField()
+        || $definition->getSetting('civicrm_entity_multi_record_group')
+        || !$this->civicrmParamValue($definition, $params, $value)) {
+        continue;
+      }
+      if ($value === NULL || $value === '' || $value === 'null' || $value === []) {
+        $cleared[] = $name;
+        continue;
+      }
+      $serialize = (int) $storage_definition->getSetting('civicrm_entity_serialize');
+      if (is_string($value) && $serialize) {
+        // A single associative value stays CiviCRM's to read.
+        if ($storage_definition->getCardinality() === 1) {
+          continue;
+        }
+        $value = \CRM_Core_DAO::unSerializeField($value, $serialize);
+      }
+      if (is_array($value) && (!array_is_list($value) || array_filter($value, 'is_array'))) {
+        continue;
+      }
+      $values[$name] = $value;
+    }
+    if ($values) {
+      $converted = $this->doCreate($values + ($this->bundleKey ? [$this->bundleKey => $entity->bundle()] : []));
+      foreach (array_keys($values) as $name) {
+        $entity->set($name, $converted->get($name)->getValue());
+      }
+    }
+    foreach ($cleared as $name) {
+      $entity->set($name, NULL);
+    }
+  }
+
+  /**
+   * Finds the value CiviCRM's params give a field.
+   *
+   * A custom field's value is in the `custom` param once an API has prepared
+   * the write, formatted as CiviCRM stores it, and in its `custom_N` param
+   * before that, as a form submits it.
+   *
+   * @return bool
+   *   TRUE if the params name the field; $value then holds its value.
+   */
+  private function civicrmParamValue(FieldDefinitionInterface $definition, array $params, mixed &$value): bool {
+    $name = $definition->getName();
+    if (!$this->isCustomField($definition)) {
+      if (!array_key_exists($name, $params)) {
+        return FALSE;
+      }
+      $value = $params[$name];
+      return TRUE;
+    }
+    $rows = $params['custom'][(int) substr($name, 7)] ?? NULL;
+    if (is_array($rows) && is_array($row = reset($rows)) && array_key_exists('value', $row)) {
+      $value = $row['value'];
+      return TRUE;
+    }
+    if (array_key_exists($name, $params)) {
+      $value = $params[$name];
+      // A form's checkboxes come as each option, ticked or not.
+      if (is_array($value) && !array_is_list($value)) {
+        $value = array_keys(array_filter($value));
+      }
+      return TRUE;
+    }
+    return FALSE;
+  }
+
+  /**
+   * Whether a field is one of the entity's own single-record custom fields.
+   */
+  private function isCustomField(FieldDefinitionInterface $definition): bool {
+    $metadata = $definition->getSetting('civicrm_entity_field_metadata') ?: [];
+    return isset($metadata['custom_group_id']) && str_starts_with($definition->getName(), 'custom_');
+  }
+
+  /**
+   * The values a write to CiviCRM would send that presave may change.
+   *
+   * Neither the ID, computed or read-only fields, nor custom fields of
+   * multi-record groups or holding files, whose writes are records and
+   * uploads of their own.
+   */
+  private function writableValues(CivicrmEntity $entity): array {
+    $values = $entity->civicrmApiNormalize();
+    foreach (array_keys($values) as $name) {
+      $definition = $entity->getFieldDefinition($name);
+      $metadata = $definition?->getSetting('civicrm_entity_field_metadata') ?: [];
+      if (!$definition || $name === $this->idKey || $definition->isComputed() || $definition->isReadOnly()
+        || ($this->isCustomField($definition) && (!empty($metadata['is_multiple']) || ($metadata['data_type'] ?? NULL) === 'File'))) {
+        unset($values[$name]);
+      }
+    }
+    return $values;
+  }
+
+  /**
+   * Writes the changes presave made into CiviCRM's params.
+   *
+   * CiviCRM reads its params again after the pre hook, so the write under way
+   * saves them. A custom field's value goes into both forms CiviCRM may read:
+   * the `custom` param an API formatted before the hook, and the `custom_N`
+   * param a form formats after it.
+   *
+   * @param \Drupal\civicrm_entity\Entity\CivicrmEntity $entity
+   *   The presaved entity.
+   * @param array $before
+   *   Its writable values before presave.
+   * @param array $params
+   *   CiviCRM's params, by reference.
+   *
+   * @see \CRM_Core_DAO::writeRecord()
+   * @see \CRM_Contact_Form_Contact::postProcess()
+   */
+  private function writeBack(CivicrmEntity $entity, array $before, array &$params): void {
+    foreach ($this->writableValues($entity) + array_fill_keys(array_keys($before), '') as $name => $value) {
+      if (array_key_exists($name, $before) ? $before[$name] == $value : $value === '') {
+        continue;
+      }
+      $definition = $entity->getFieldDefinition($name);
+      if (!$this->isCustomField($definition)) {
+        $params[$name] = $value;
+        continue;
+      }
+      $metadata = $definition->getSetting('civicrm_entity_field_metadata');
+      $params[$name] = is_array($value) && ($metadata['html_type'] ?? NULL) === 'CheckBox' ? array_fill_keys($value, 1) : $value;
+      $custom_field_id = (int) substr($name, 7);
+      unset($params['custom'][$custom_field_id]);
+      \CRM_Core_BAO_CustomField::formatCustomField($custom_field_id, $params['custom'], $value, NULL, NULL, $entity->id() ?: NULL, FALSE, FALSE, TRUE, FALSE);
+    }
+  }
+
+  /**
+   * Keeps a presaved entity for CiviCRM's post hook, by a token in the params.
+   */
+  private function keepCiviWrite(CivicrmEntity $entity, array &$params): void {
+    $token = bin2hex(random_bytes(8));
+    $params[self::WRITE_TOKEN] = $token;
+    self::$civiWrites[$this->entityTypeId]['tokens'][$token] = $entity;
+    if (!$entity->isNew()) {
+      self::$civiWrites[$this->entityTypeId]['ids'][(string) $entity->id()] = $token;
+    }
+    while (count(self::$civiWrites[$this->entityTypeId]['tokens']) > self::CIVI_WRITES_LIMIT) {
+      $this->forgetCiviWrite((string) array_key_first(self::$civiWrites[$this->entityTypeId]['tokens']));
+    }
+  }
+
+  /**
+   * Forgets a kept entity.
+   */
+  private function forgetCiviWrite(string $token): void {
+    unset(self::$civiWrites[$this->entityTypeId]['tokens'][$token]);
+    self::$civiWrites[$this->entityTypeId]['ids'] = array_diff(self::$civiWrites[$this->entityTypeId]['ids'] ?? [], [$token]);
+  }
+
+  /**
+   * The names of the entity's fields Drupal stores, not CiviCRM.
+   *
+   * @return string[]
+   *   The field names.
+   */
+  private function nonBaseFieldNames(EntityInterface $entity): array {
+    if (!$entity instanceof ContentEntityInterface) {
+      return [];
+    }
+    return array_keys(array_filter($entity->getFieldDefinitions(), static fn (FieldDefinitionInterface $definition): bool => !$definition->getFieldStorageDefinition()->isBaseField()));
   }
 
   /**
@@ -1062,23 +1347,29 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   /**
    * Holds the post hook of a new entity while Drupal has a create open.
    *
-   * Only the ID is held. The entity is loaded once the API call returns, and
-   * only if its hook is then forwarded: Drupal's own create never is.
+   * Only the ID is held, with the token of the entity presaved for it, if
+   * any. The entity is taken once the API call returns, and only if its hook
+   * is then forwarded: Drupal's own create never is.
    *
    * @param int|string $id
    *   The ID of the new entity.
+   * @param mixed $params
+   *   The params CiviCRM's post hook passes, if any.
    *
    * @return bool
    *   TRUE if the hook is held, and so not to be forwarded now.
    *
    * @see self::duringDrupalCreate()
    */
-  public function holdCreatedId(int|string $id): bool {
+  public function holdCreatedId(int|string $id, mixed $params = NULL): bool {
     $open = array_key_last(self::$drupalWrites[$this->entityTypeId]['creates'] ?? []);
     if ($open === NULL) {
       return FALSE;
     }
     self::$drupalWrites[$this->entityTypeId]['creates'][$open]['held'][] = (string) $id;
+    if (is_array($params) && is_string($params[self::WRITE_TOKEN] ?? NULL)) {
+      self::$drupalWrites[$this->entityTypeId]['creates'][$open]['tokens'][(string) $id] = $params[self::WRITE_TOKEN];
+    }
     return TRUE;
   }
 
@@ -1129,7 +1420,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    * @see self::$drupalWrites
    */
   private function duringDrupalCreate(callable $create): mixed {
-    self::$drupalWrites[$this->entityTypeId]['creates'][] = ['pre' => FALSE, 'held' => []];
+    self::$drupalWrites[$this->entityTypeId]['creates'][] = ['pre' => FALSE, 'held' => [], 'tokens' => []];
     $created = NULL;
     try {
       $result = $create();
@@ -1137,16 +1428,17 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
       return $result;
     }
     finally {
-      $held = array_pop(self::$drupalWrites[$this->entityTypeId]['creates'])['held'];
-      foreach ($held as $id) {
+      $open = array_pop(self::$drupalWrites[$this->entityTypeId]['creates']);
+      foreach ($open['held'] as $id) {
+        $token = $open['tokens'][$id] ?? NULL;
         if ($created !== NULL) {
-          if ($id !== $created && ($entity = $this->loadHeld($id))) {
+          if ($id !== $created && ($entity = $this->takeHeld($id, $token))) {
             $this->doPostSave($entity, FALSE);
           }
           continue;
         }
         try {
-          if ($entity = $this->loadHeld($id)) {
+          if ($entity = $this->takeHeld($id, $token)) {
             $this->doPostSave($entity, FALSE);
           }
         }
@@ -1160,6 +1452,15 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
         }
       }
     }
+  }
+
+  /**
+   * The new entity whose post hook was held: the one presaved, or loaded.
+   *
+   * A create CiviCRM rolled back is not found.
+   */
+  private function takeHeld(string $id, ?string $token): ?EntityInterface {
+    return ($token !== NULL ? $this->claimCiviWrite($id, FALSE, [self::WRITE_TOKEN => $token]) : NULL) ?? $this->loadHeld($id);
   }
 
   /**
@@ -1199,8 +1500,11 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
    * entity as CiviCRM holds it, as the copy CiviCRM's own hooks loaded did.
    * A value CiviCRM does not return is left as Drupal set it, since a field
    * the read cannot see must not be emptied.
+   *
+   * @return bool
+   *   FALSE if CiviCRM, read, does not hold the entity, as after a rollback.
    */
-  private function refreshFromCivicrm(EntityInterface $entity): void {
+  private function refreshFromCivicrm(EntityInterface $entity): bool {
     try {
       $saved = $this->loadFromCivicrm([$entity->id()])[$entity->id()] ?? NULL;
     }
@@ -1210,10 +1514,10 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
         '@id' => $entity->id(),
         '@message' => $exception->getMessage(),
       ]);
-      return;
+      return TRUE;
     }
     if (!$saved instanceof ContentEntityInterface || !$entity instanceof ContentEntityInterface) {
-      return;
+      return $saved !== NULL;
     }
     foreach ($this->entityFieldManager->getBaseFieldDefinitions($this->entityTypeId) as $name => $definition) {
       if ($definition->isComputed() || !$saved->hasField($name) || $saved->get($name)->isEmpty()) {
@@ -1224,6 +1528,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
     if ($entity instanceof CivicrmEntity) {
       $entity->markLoadedFromCivicrm();
     }
+    return TRUE;
   }
 
   /**

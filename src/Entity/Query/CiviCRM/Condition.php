@@ -11,13 +11,6 @@ use Drupal\Core\Entity\Query\ConditionInterface;
 class Condition extends ConditionBase {
 
   /**
-   * The CiviCRM entity query object this condition belongs to.
-   *
-   * @var \Drupal\civicrm_entity\Entity\Query\CiviCRM\Query
-   */
-  protected $query;
-
-  /**
    * {@inheritdoc}
    */
   public function compile($condition_container) {

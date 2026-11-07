@@ -22,12 +22,6 @@ use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
  */
 #[ViewsField("civicrm_entity_custom_field")]
 class CustomEntityField extends EntityField {
-  /**
-   * The field definition.
-   *
-   * @var \Drupal\Core\Field\BaseFieldDefinition
-   */
-  protected $fieldDefinition;
 
   /**
    * The custom values.
@@ -63,13 +57,14 @@ class CustomEntityField extends EntityField {
    * {@inheritdoc}
    */
   public function init(ViewExecutable $view, DisplayPluginBase $display, ?array &$options = NULL) {
+    /** @var \Drupal\Core\Field\BaseFieldDefinition $field_definition */
     $field_definition = $this->getFieldDefinition();
 
     if ($settings = $field_definition->getSetting('civicrm_entity_field_metadata')) {
       $this->fieldMetadata = $settings;
 
       if ($this->fieldMetadata['is_multiple'] || (isset($this->fieldMetadata['serialize']) && $this->fieldMetadata['serialize'])) {
-        $this->fieldDefinition->setCardinality($this->fieldMetadata['max_multiple']);
+        $field_definition->setCardinality($this->fieldMetadata['max_multiple']);
       }
     }
 

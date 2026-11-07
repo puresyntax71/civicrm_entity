@@ -116,6 +116,9 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
       $storage->civiPreDelete($entity);
       $this->stashedEntities[$event->entity][$entity_id] = $entity;
     }
+    elseif ($this->writesBack($event)) {
+      $storage->civiPreSave($entity, $event->params);
+    }
     else {
       $storage->civiPreSave($entity);
     }
@@ -175,13 +178,18 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
       }
       return;
     }
-    elseif ($this->deferToDrupal($operation, $storage, $object_id)) {
+    elseif ($this->deferToDrupal($operation, $storage, $object_id, $event->params)) {
       return;
     }
     else {
-      $entity = $storage->load($object_id);
-      if ($entity) {
-        $entity->setOriginal($storage->loadUnchanged($entity->id()));
+      $entity = in_array($operation, ['create', 'edit'], TRUE)
+        ? $storage->claimCiviWrite($object_id, $operation === 'edit', $event->params)
+        : NULL;
+      if (!$entity) {
+        $entity = $storage->load($object_id);
+        if ($entity) {
+          $entity->setOriginal($storage->loadUnchanged($entity->id()));
+        }
       }
     }
 
@@ -311,6 +319,22 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
   }
 
   /**
+   * Whether presave's changes go back into CiviCRM's params for this write.
+   *
+   * Only for a create or update whose params describe the one record. A
+   * group's contacts and an entity's tags come as lists.
+   *
+   * @see \Drupal\civicrm_entity\CiviEntityStorage::civiPreSave()
+   */
+  private function writesBack(PreEvent $event): bool {
+    return in_array($event->action, ['create', 'edit'], TRUE)
+      && !in_array($event->entity, ['EntityTag', 'GroupContact'], TRUE)
+      && is_array($event->params)
+      && $event->params
+      && !array_filter(array_keys($event->params), 'is_int');
+  }
+
+  /**
    * Leaves a post hook to the write Drupal is making, if it belongs to one.
    *
    * Drupal fires the hooks of its own update or delete. A new entity's hook
@@ -320,8 +344,8 @@ final class CiviCrmEventSubscriber implements EventSubscriberInterface {
    * @return bool
    *   TRUE if the hook is left to Drupal's write, and nothing is to be loaded.
    */
-  private function deferToDrupal(string $operation, CiviEntityStorage $storage, int|string $id): bool {
-    return $operation === 'create' ? $storage->holdCreatedId($id) : $storage->isDrupalWritingId($id);
+  private function deferToDrupal(string $operation, CiviEntityStorage $storage, int|string $id, mixed $params = NULL): bool {
+    return $operation === 'create' ? $storage->holdCreatedId($id, $params) : $storage->isDrupalWritingId($id);
   }
 
   /**
