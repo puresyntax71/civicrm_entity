@@ -16,15 +16,13 @@ variables:
   # Composer job overrides this with dev-master below.
   CIVICRM_VERSION: "^6.16.5"
 
-  # civicrm-drupal-8 PR #134 targets master and is applied to both targets
-  # below, so both take the module from master. It does not apply to a release
-  # yet: up to 6.19 the user hooks live in civicrm.user.inc, which PR #132
-  # moved into civicrm.module on master. Master requires only
+  # Both targets take civicrm-drupal-8 from master, which has PR #132 (user
+  # hooks moved into civicrm.module for Drupal 12) and PR #134 (do not boot
+  # CiviCRM before civicrm_install() writes the settings file). No release
+  # includes them yet (6.20.0 does not). Master requires only
   # civicrm-core >=5.21.0, so the stable core above still resolves. Go back to
   # ${CIVICRM_VERSION} once a release includes #132 and #134.
   CIVICRM_DRUPAL_VERSION: "dev-master"
-  CIVICRM_DRUPAL_PR_134: >-
-    {"Do not boot CiviCRM before civicrm_install() writes the settings file (civicrm-drupal-8 PR #134)":"https://github.com/civicrm/civicrm-drupal-8/pull/134.diff"}
 
   # CiviCRM requires a separate database schema.
   CIVICRM_DB_NAME: "db_civicrm"
@@ -65,10 +63,6 @@ variables:
 .composer-base:
   before_script:
     - composer config extra.enable-patching true
-    # composer-patches 1.x only warns about a patch that does not apply; a
-    # pipeline meant to prove a patch must not pass without it.
-    - composer config --json extra.composer-exit-on-patch-failure true
-    - composer config --json extra.patches.civicrm/civicrm-drupal-8 "$CIVICRM_DRUPAL_PR_134"
     - composer config extra.compile-mode all
     - composer config allow-plugins.civicrm/composer-compile-plugin true
     - composer config allow-plugins.civicrm/composer-downloads-plugin true
@@ -124,8 +118,9 @@ composer (next major):
       "guzzlehttp/guzzle:8.2.0 as 7.15.0"
       "guzzlehttp/psr7:3.1.0 as 2.13.1"
     - composer config extra.enable-patching true
+    # composer-patches 1.x only warns about a patch that does not apply; a
+    # pipeline that depends on the core patch below must not pass without it.
     - composer config --json extra.composer-exit-on-patch-failure true
-    - composer config --json extra.patches.civicrm/civicrm-drupal-8 "$CIVICRM_DRUPAL_PR_134"
     # A drupal_flush_all_caches() during a site install leaves Drupal 12's
     # installer kernel without its module list: rebuildContainer() empties it
     # and InstallerKernel::initializeContainer() keeps the compiled container
