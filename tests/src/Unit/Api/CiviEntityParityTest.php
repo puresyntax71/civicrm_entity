@@ -421,6 +421,29 @@ class CiviEntityParityTest extends TestCase {
   }
 
   /**
+   * The read pass asks for what the storage asks for.
+   *
+   * API3's read specification for Contact lists the `group` and `tag`
+   * filters, which the storage leaves out of its return list.
+   *
+   * @covers ::returnList
+   */
+  public function testReturnListLeavesOutContactGetFilters(): void {
+    $gateway = $this->createMock(CiviEntityApiGatewayInterface::class);
+    $gateway->method('getFields')->with('contact', 'get')->willReturn([
+      'id' => ['name' => 'id'],
+      'display_name' => ['name' => 'display_name'],
+      'group' => ['name' => 'group'],
+      'tag' => ['name' => 'tag'],
+    ]);
+
+    $this->assertSame(
+      ['return' => ['id', 'display_name']],
+      $this->invokeOn($this->parity($gateway), 'returnList', 'contact'),
+    );
+  }
+
+  /**
    * Data provider: values the two APIs spell differently.
    */
   public static function equivalentValuesProvider(): array {

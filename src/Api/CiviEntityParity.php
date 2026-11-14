@@ -2,6 +2,7 @@
 
 namespace Drupal\civicrm_entity\Api;
 
+use Drupal\civicrm_entity\CiviEntityStorage;
 use Drupal\civicrm_entity\SupportedEntities;
 use Drupal\Core\Config\ConfigFactoryInterface;
 
@@ -699,7 +700,8 @@ class CiviEntityParity {
    * APIs' defaults rather than the module's behaviour.
    *
    * Participant is the storage's one exception: API3 mishandles a return list
-   * for it, so the storage sends none, and neither does this.
+   * for it, so the storage sends none, and neither does this. Like the
+   * storage, this leaves out the Contact.get filters API3 lists as fields.
    *
    * @return array{return?: string[]}
    *   A `return` element to merge into the read parameters, or nothing.
@@ -709,7 +711,7 @@ class CiviEntityParity {
       return [];
     }
     try {
-      $names = array_keys($this->gateway->getFields($civiEntity, 'get'));
+      $names = array_keys(array_diff_key($this->gateway->getFields($civiEntity, 'get'), CiviEntityStorage::API3_GET_FILTERS));
     }
     catch (\Throwable) {
       return [];

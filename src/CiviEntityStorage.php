@@ -108,6 +108,17 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
   private const CIVI_WRITES_LIMIT = 100;
 
   /**
+   * Read-specification names a load never asks for, keyed for array_diff_key().
+   *
+   * API3 lists Contact.get's `group` and `tag` filters with the fields it
+   * reads. They are not fields. Returning them joins the group, smart group
+   * cache and tag tables for every contact loaded, and their values (group
+   * IDs and tag names) only ever reached the entity as undeclared properties.
+   * API4 calls its own `groups` and `tags`, which this does not affect.
+   */
+  public const array API3_GET_FILTERS = ['group' => TRUE, 'tag' => TRUE];
+
+  /**
    * The entities presaved for CiviCRM's own writes, by entity type.
    *
    * CiviCRM's pre hook comes before it writes and its post hook after.
@@ -327,7 +338,7 @@ class CiviEntityStorage extends SqlContentEntityStorage implements LoggerAwareIn
     $multi_record_fields = $this->getMultiRecordFieldDefinitions();
     // The participant API rejects an explicit return list.
     if ($fields && $civicrm_entity_name !== 'participant') {
-      $options['return'] = array_keys(array_diff_key($fields, $multi_record_fields));
+      $options['return'] = array_keys(array_diff_key($fields, $multi_record_fields, self::API3_GET_FILTERS));
     }
 
     try {
