@@ -167,7 +167,7 @@ class InOperator extends BaseInOperator {
    */
   public function validate(): array {
     if (empty($this->definition['free values'])) {
-      return parent::validate();
+      return parent::validate() ?? [];
     }
     // Typed values have no option list to be checked against.
     if (!in_array($this->operator, $this->operatorValues(0)) && !in_array($this->operator, $this->operatorValues(1))) {
