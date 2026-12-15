@@ -258,7 +258,8 @@ class CivicrmEntity extends ContentEntityBase {
     if ($module_handler->moduleExists('path') && !$custom_record) {
       $config = \Drupal::config('civicrm_entity.settings');
       $enabled_entity_types = $config->get('enabled_entity_types') ?: [];
-      if (in_array($entity_type->id(), $enabled_entity_types)) {
+      // An alias needs a page, and toUrl() throws for a type without one.
+      if (in_array($entity_type->id(), $enabled_entity_types) && $entity_type->hasLinkTemplate('canonical')) {
         $fields['path'] = BaseFieldDefinition::create('path')
           ->setLabel(t('URL alias'))
           ->setDisplayOptions('form', ['type' => 'path', 'weight' => 30])
