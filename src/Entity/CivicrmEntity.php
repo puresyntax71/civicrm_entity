@@ -486,4 +486,17 @@ class CivicrmEntity extends ContentEntityBase {
     return $this->values[$field] ?? '';
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function __sleep(): array {
+    // Computing meta tags while caching a load can route to and load it again.
+    foreach ($this->getFieldDefinitions() as $name => $definition) {
+      if ($definition->getType() === 'metatag_computed') {
+        unset($this->fields[$name]);
+      }
+    }
+    return parent::__sleep();
+  }
+
 }
